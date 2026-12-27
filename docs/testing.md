@@ -1,0 +1,35 @@
+# Vérifications locales
+
+Dernière exécution sous Windows avec Node.js 22.16, Microsoft Edge sans interface graphique via Playwright Core et le serveur Python lié à 127.0.0.1:8765. Les commandes de reproduction figurent dans le [README](../README.md).
+
+## Données
+
+Le programme Python a relu les 64 016 lignes et 14 colonnes, validé la conversion des dates et des mesures, vérifié les effectifs, l’absence de doublons intégraux, la conservation du total annuel et les sommes des parts. Le [diagnostic](data-analysis.md) donne les écarts régionaux, les valeurs atypiques et les absences. Le CSV brut a servi uniquement en lecture.
+
+Le scénario `tests/check.cjs` a comparé les calculs JavaScript aux [références Python](../tests/reference.json) avec une tolérance absolue de 10⁻⁷. Les comparaisons ont réussi pour les parts par plateforme et par genre dans chaque région, les deux séries de CR5, CR10 et HHI, les effectifs, les six triplets de quartiles, les corrélations, la droite et les mesures de validation.
+
+| Mesure | Résultat du contrôle |
+|---|---|
+| Pearson et Spearman | 0,281253 et 0,338157 |
+| Pente et constante en millions | 0,275245 et −1,216994 |
+| R² en ajustement | 0,079103 |
+| Apprentissage 1989–2011, test 2012–2020 | 3 568 et 542 fiches après exclusion des titres communs |
+| MAE du modèle et de la référence | 1,056330 M et 1,043660 M |
+| R² hors échantillon | 0,013739 |
+| HHI des éditeurs et des studios | 441,32 et 77,45 |
+
+## Interface
+
+Les deux suites ont terminé avec un code de sortie nul. Aucun message d’erreur en console ni aucune exception de page lors des derniers scénarios. Aucune ressource HTTP en erreur dans la première suite.
+
+- `tests/check.cjs` utilise le mode de réduction des mouvements. Chargement des cinq pages, présence des graphiques SVG, persistance du thème, contrôles du classement, choix de décennie et de mesure, filtre de plateforme, matrice, tri, choix de zone, exploration des entreprises, recherche, échelle logarithmique, points atypiques, sélection rectangulaire, recherche vide, réinitialisation et export des graphiques principaux avec vérification de styles intégrés. La sélection rectangulaire a ramené le calcul de 4 123 à 3 243 fiches.
+- `tests/edges.cjs` active les animations. Navigation entre les pages, changement de thème, info-bulles au clavier, changement de vitesse et de disposition en lecture, redimensionnement, année unique, période vide, déplacement de la poignée temporelle, filtres rapides, activation d’une cellule au clavier, trois niveaux de détail, seuil de Pareto, zoom à la molette, combinaison éditeur / genre / plateforme / titre, observation unique et retour à la base complète. Contrôle des constantes, d’une série vide et des studios absents. Les exports secondaires ont été analysés comme XML.
+- La vérification a conduit à corriger le retour à la ligne du point d’interrogation, à renforcer le test de sélection, à limiter le coût de copie des styles SVG, à rendre les premiers rangs du Pareto lisibles et à corriger un conflit de portée dans le repère annuel du classement.
+
+## Inspection visuelle
+
+25 captures de pages entières avec des fenêtres de 1 920 × 1 080, 1 366 × 768, 1 024 × 768, 768 × 1 024 et 390 × 844 pixels CSS. Aucun dépassement horizontal du document détecté sur ces dimensions. Les planches ci-dessous sont générées par `tests/review.cjs` et les fichiers individuels se trouvent dans le même dossier.
+
+[Accueil](../tests/screens/index-review.png) · [Plateformes](../tests/screens/platforms-review.png) · [Régions](../tests/screens/regions-review.png) · [Éditeurs](../tests/screens/publishers-review.png) · [Notes](../tests/screens/ratings-review.png)
+
+Les contrôles portent sur des parcours représentatifs. La parité visuelle des huit fichiers exportés dans des logiciels tiers, toutes les permutations de filtres, les lecteurs d’écran, les autres moteurs de navigateur et la cadence sur le matériel universitaire précis restent à vérifier. Les miniatures et captures documentent l’interface. Les graphiques du site sont générés en SVG à partir des données.

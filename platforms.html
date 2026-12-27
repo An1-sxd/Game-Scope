@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>GameScope · Plateformes</title>
+    <link rel="icon" href="logo.svg" />
+    <link rel="stylesheet" href="css/main.css" />
+    <script>
+      try {
+        document.documentElement.dataset.theme = localStorage.theme || "dark";
+      } catch {}
+    </script>
+    <script src="vendor/d3.v7.min.js" defer></script>
+    <script type="module" src="js/main.js"></script>
+  </head>
+  <body data-page="platforms">
+    <header></header>
+    <main><p role="status">Chargement des données…</p></main>
+    <footer>
+      GameScope · Visualisation de données
+      <a href="docs/data-analysis.md">Diagnostic des données ↗</a>
+    </footer>
+    <div id="tip" role="tooltip"></div>
+  </body>
+</html>
