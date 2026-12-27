@@ -51,7 +51,7 @@ export function createMap(world) {
     .attr("width", w)
     .attr("height", bottom - top)
     .attr("fill", "var(--bg)");
-  const scene = viewport.append("g");
+  const scene = viewport.append("g").attr("class", "geography");
   scene
     .append("path")
     .attr("d", path({ type: "Sphere" }))
@@ -170,7 +170,10 @@ export function createMap(world) {
   );
   button("#mapTools", "Vue mondiale", reset);
   $("#saveMap").onclick = () => exportSvg("world");
-  const scale = s.append("g").attr("transform", "translate(9,470)");
+  const scale = s
+    .append("g")
+    .attr("class", "map-scale")
+    .attr("transform", "translate(9,470)");
   scale
     .append("rect")
     .attr("width", 522)
@@ -188,11 +191,6 @@ export function createMap(world) {
     .attr("x", 21)
     .attr("y", 61)
     .text("Gris · hors périmètre     — valeur indisponible");
-  if (motion())
-    scene.node().animate([{ opacity: 0 }, { opacity: 1 }], {
-      duration: 700,
-      easing: "ease-out",
-    });
   const tiles = s.append("g").attr("class", "markets");
   let model;
   function highlight(k) {
@@ -286,7 +284,7 @@ export function createMap(world) {
       (f.platform ? " · " + f.platform : "");
     title.text("Marchés · " + name);
     subtitle.text(context);
-    s.select("title").text("Carte des marchés · " + name + " · " + context);
+    s.attr("aria-label", "Carte des marchés · " + name + " · " + context);
     s.select("desc").text(
       "Ventes agrégées par marché. Périmètres indicatifs pour l’Amérique du Nord et les régions PAL. Japon confirmé.",
     );

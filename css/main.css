@@ -723,3 +723,13 @@ svg .ink {
   max-height: 90vh;
   column-fill: auto;
 }
+
+/* Waiting charts retain their layout and keyboard targets. */
+.plot[data-entrance="waiting"] > svg {
+  opacity: 0;
+}
+.plot[data-entrance="running"] .country,
+.plot[data-entrance="running"] .market,
+.plot[data-entrance="running"] .cell {
+  transition: none !important;
+}

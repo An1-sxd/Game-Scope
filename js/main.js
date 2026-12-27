@@ -35,9 +35,10 @@ window.addEventListener("scroll", hide, { passive: true });
 const panel = (name, i) =>
   `<section class="panel"><div class="row"><h2>${name}</h2><button data-export="${i}">↓ Exporter en SVG</button></div><div class="controls" id="tools${i}"></div><div id="legend${i}" class="legend"></div><div class="plot" id="plot${i}"><svg></svg></div><p id="note${i}"></p></section>`;
 async function start() {
-  const [data, mod] = await Promise.all([
+  const [data, mod, entrances] = await Promise.all([
     d3.json("data/processed/games.json"),
     import("./pages/" + page + ".js"),
+    index ? import("./entrances.js").catch(() => null) : null,
   ]);
   if (!index) await mod.home(data);
   else {
@@ -75,6 +76,7 @@ async function start() {
       );
     const render = mod.init(data);
     actions.draw = () => {
+      actions.beforeDraw?.();
       let d = data.filter(
         (r) =>
           r.year >= state.from &&
@@ -101,7 +103,12 @@ async function start() {
       actions.reset?.();
       update({ ...defaults });
     };
+    // Resolve the initial geometry before the first paint, including D3 axes.
+    actions.initialDraw = !!entrances;
     actions.draw();
+    d3.timerFlush();
+    actions.initialDraw = false;
+    entrances?.observeCharts();
     let width = $("main").clientWidth;
     new ResizeObserver(
       debounce(() => {
@@ -112,6 +119,7 @@ async function start() {
       }),
     ).observe($("main"));
   }
+  if (index || !window.IntersectionObserver) return;
   const observer = new IntersectionObserver((entries) =>
     entries.forEach(({ target, isIntersecting }) => {
       if (isIntersecting) {

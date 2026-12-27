@@ -77,6 +77,11 @@ const { chromium } = require("playwright-core"),
       "ratings",
     ]) {
       await open(name);
+      assert.equal(await p.locator("svg title, main [title], main[title]").count(), 0);
+      for (const chart of await p.locator(".plot > svg, .art > svg").all()) {
+        assert(await chart.getAttribute("aria-label"));
+        assert(await chart.locator("desc").textContent());
+      }
       console.log(name, await p.locator("#kpis").innerText());
       assert.equal(await p.locator("nav a").count(), 5);
       for (let [width, height] of [

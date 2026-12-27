@@ -1,7 +1,9 @@
 export const $ = (s) => document.querySelector(s),
   page = document.body.dataset.page;
 export const motion = () =>
-  matchMedia("(prefers-reduced-motion: reduce)").matches || document.hidden
+  matchMedia("(prefers-reduced-motion: reduce)").matches ||
+  document.hidden ||
+  actions.initialDraw
     ? 0
     : 430;
 export const fmt = (n, k = 2) =>
@@ -221,7 +223,6 @@ export function chart(id, h, desc) {
       .attr("viewBox", [0, 0, w, h])
       .attr("role", "group")
       .attr("aria-label", desc);
-  s.selectAll("title").data([desc]).join("title").text(desc);
   s.selectAll("desc").data([desc]).join("desc").text($("#reading").textContent);
   return { s, w, h };
 }
@@ -265,6 +266,7 @@ export function story(...lines) {
     .text((d) => d);
 }
 export function exportSvg(id) {
+  actions.finishEntrance?.(id);
   let src = $("#" + id + " svg"),
     copy = src.cloneNode(true);
   const children = copy.querySelectorAll("*");

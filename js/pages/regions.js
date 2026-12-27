@@ -559,6 +559,7 @@ function bars(m, cells, selected, choose, remove) {
     .attr("y", (c) => by(val(c) ?? 0))
     .attr("width", inner.bandwidth())
     .attr("height", (c) => 270 - by(val(c) ?? 0));
+  bars.attr("data-value", (c) => label(val(c)));
   interact(bars, info, choose, highlight);
   $("#note2").textContent =
     selected

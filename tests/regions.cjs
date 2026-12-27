@@ -266,7 +266,8 @@ const url = "http://127.0.0.1:8765/regions.html";
         let doc = new DOMParser().parseFromString(xml, "image/svg+xml");
         return (
           !doc.querySelector("parsererror") &&
-          doc.querySelector("title").textContent.includes("Tir") &&
+          !doc.querySelector("title") &&
+          doc.documentElement.getAttribute("aria-label").includes("Tir") &&
           doc.querySelectorAll(".country").length === 241 &&
           doc.querySelectorAll("stop").length === 21 &&
           doc.querySelector(".country").style.fill !== ""
