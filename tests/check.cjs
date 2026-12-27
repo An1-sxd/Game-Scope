@@ -117,7 +117,7 @@ const { chromium } = require("playwright-core"),
         await click("#tools2 button:nth-child(2)");
         await click("#tools2 button:nth-child(3)");
         await p.selectOption("#f-share", "%");
-        await p.selectOption("#f-layout", "stack");
+        await p.selectOption("#f-top", "10");
         await p.selectOption("#f-decade", "2000");
         await click("#legend1 button");
       }

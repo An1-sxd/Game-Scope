@@ -20,11 +20,17 @@ Le scénario `tests/check.cjs` a comparé les calculs JavaScript aux [référenc
 
 ## Interface
 
-Les deux suites ont terminé avec un code de sortie nul. Aucun message d’erreur en console ni aucune exception de page lors des derniers scénarios. Aucune ressource HTTP en erreur dans la première suite.
+Les suites générales ont terminé avec un code de sortie nul. Aucun message d’erreur en console ni aucune exception de page lors des derniers scénarios. Aucune ressource HTTP en erreur dans la première suite.
 
 - `tests/check.cjs` utilise le mode de réduction des mouvements. Chargement des cinq pages, présence des graphiques SVG, persistance du thème, contrôles du classement, choix de décennie et de mesure, filtre de plateforme, matrice, tri, choix de zone, exploration des entreprises, recherche, échelle logarithmique, points atypiques, sélection rectangulaire, recherche vide, réinitialisation et export des graphiques principaux avec vérification de styles intégrés. La sélection rectangulaire a ramené le calcul de 4 123 à 3 243 fiches.
 - `tests/edges.cjs` active les animations. Navigation entre les pages, changement de thème, info-bulles au clavier, changement de vitesse et de disposition en lecture, redimensionnement, année unique, période vide, déplacement de la poignée temporelle, filtres rapides, activation d’une cellule au clavier, trois niveaux de détail, seuil de Pareto, zoom à la molette, combinaison éditeur / genre / plateforme / titre, observation unique et retour à la base complète. Contrôle des constantes, d’une série vide et des studios absents. Les exports secondaires ont été analysés comme XML.
 - La vérification a conduit à corriger le retour à la ligne du point d’interrogation, à renforcer le test de sélection, à limiter le coût de copie des styles SVG, à rendre les premiers rangs du Pareto lisibles et à corriger un conflit de portée dans le repère annuel du classement.
+
+## Contrôles spécifiques aux courbes de Q1
+
+Le scénario `node tests/platforms.cjs` lit directement `data/processed/annual.csv`, produit par Pandas. Il compare les valeurs des points D3 aux volumes et aux parts recalculées à partir du CSV. Les cinq premières courbes comportent 61 points et les dix premières 116 sur cette édition. Le scénario contrôle les années du repère et du classement, la progression du tracé, les rangs, les volumes, les quatre indicateurs, la pause, le retour au début et le zoom.
+
+Le test distingue l’absence de fiche PS2 en 2019 du zéro WiiU en 2020. Il vérifie aussi la rupture de ligne, le survol comparatif, l’atténuation des autres courbes, les boutons de légende et la sélection personnalisée sur mobile. La [capture de la vue principale](../tests/screens/platforms-panel.png) montre les commandes communes.
 
 ## Inspection visuelle
 

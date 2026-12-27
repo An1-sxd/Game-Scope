@@ -666,3 +666,60 @@ svg .ink {
     transition: none !important;
   }
 }
+
+/* Comparaison des plateformes */
+[data-page="platforms"] #legend1 button[aria-pressed="false"] {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+[data-page="platforms"] #tools2 {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  align-items: center;
+}
+[data-page="platforms"] #tools2 label:has(output) {
+  flex: 1 1 220px;
+}
+[data-page="platforms"] #f-year {
+  flex: 1;
+  max-width: none;
+}
+[data-page="platforms"] #tools2 output {
+  color: var(--accent);
+  font-weight: 700;
+}
+[data-page="platforms"] #tools2 button[aria-pressed="true"] {
+  border-color: var(--accent);
+}
+[data-page="platforms"] .series {
+  transition: opacity 0.14s;
+}
+[data-page="platforms"] button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+#choices {
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 13px;
+}
+#choices[open] {
+  width: 100%;
+}
+#choices div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(95px, 1fr));
+  max-height: 210px;
+  overflow: auto;
+}
+#choices label {
+  cursor: pointer;
+}
+[data-page="platforms"] #tip {
+  column-width: 135px;
+  width: max-content;
+  max-width: min(92vw, 600px);
+  max-height: 90vh;
+  column-fill: auto;
+}

@@ -1,3 +1,4 @@
+import { drawHero } from "./hero.js";
 import {
   $,
   kpis,
@@ -5,9 +6,7 @@ import {
   sum,
   rank,
   fmt,
-  M,
   palette,
-  interact,
   motion,
 } from "../ui.js";
 export async function home(data) {
@@ -16,7 +15,7 @@ export async function home(data) {
     first = years[0],
     last = years.at(-1);
   $("main").innerHTML =
-    `<section class="hero"><div><div class="eyebrow">Atlas interactif · ${first} — ${last}</div><h1>Le jeu vidéo<br><span>en chiffres.</span></h1><p>Explorez l’industrie mondiale du jeu vidéo à travers les ventes, les plateformes et les avis des critiques.</p><a class="cta" href="platforms.html">Explorer les analyses <b>→</b></a></div><div class="art"><svg viewBox="0 0 640 342" role="img"><title>Ventes mondiales par année de sortie</title><desc>Épaisseur des bandes par plateforme, en millions de jeux.</desc></svg><small>Ventes mondiales par année de sortie · millions d’exemplaires</small></div></section><div id="kpis"></div><h2>Quatre axes d’analyse</h2><div class="cards"></div><section><h2>À propos des données</h2><p id="about"></p><p>Les volumes cumulés par fiche ne mesurent ni les revenus ni les achats de l’année. Les doublons possibles et la faible couverture après 2018 limitent les comparaisons. Préparation avec Python et Pandas, graphiques interactifs en D3.js et SVG.</p></section>`;
+    `<section class="hero"><div><div class="eyebrow">Atlas interactif · ${first} — ${last}</div><h1>Le jeu vidéo<br><span>en chiffres.</span></h1><p>Explorez l’industrie mondiale du jeu vidéo à travers les ventes, les plateformes et les avis des critiques.</p><a class="cta" href="platforms.html">Explorer les analyses <b>→</b></a></div><div class="art"><svg viewBox="0 0 640 342" role="slider" tabindex="0" aria-label="Année de sortie, ventes des cinq principales plateformes"><title>Ventes mondiales par année de sortie</title><desc>Survolez les courbes ou utilisez les flèches pour comparer les ventes en millions d’exemplaires.</desc></svg><small>Ventes mondiales par année de sortie · millions d’exemplaires</small></div></section><div id="kpis"></div><h2>Quatre axes d’analyse</h2><div class="cards"></div><section><h2>À propos des données</h2><p id="about"></p><p>Les volumes cumulés par fiche ne mesurent ni les revenus ni les achats de l’année. Les doublons possibles et la faible couverture après 2018 limitent les comparaisons. Préparation avec Python et Pandas, graphiques interactifs en D3.js et SVG.</p></section>`;
   $("#about").textContent =
     "Le fichier fourni, videogames.csv, présente le même schéma que le catalogue VGChartz diffusé sur Kaggle. Sur " +
     fmt(coverage.records) +
@@ -56,109 +55,11 @@ export async function home(data) {
       "M3 5h18v16H3zM3 10h18M8 3v4m8-4v4",
     ],
   ]);
-  let svg = d3.select(".art svg"),
-    x = d3.scaleLinear([first, last], [20, 620]);
-  let keys = rank(data, "platform")
-    .slice(0, 8)
-    .map((a) => a[0])
-    .concat("Autres");
-  let rows = d3
-    .rollups(
-      data,
-      (a) =>
-        Object.fromEntries(
-          d3.rollups(
-            a,
-            (b) => sum(b),
-            (r) => (keys.includes(r.platform) ? r.platform : "Autres"),
-          ),
-        ),
-      (r) => r.year,
-    )
+  const svg = d3.select(".art svg");
+  const keys = rank(data, "platform").slice(0, 5).map(([key]) => key);
+  const rows = d3
+    .rollups(data, (games) => Object.fromEntries(rank(games, "platform")), (r) => r.year)
     .sort((a, b) => a[0] - b[0]);
-  let stack = d3
-    .stack()
-    .keys(keys)
-    .value((d, k) => d[1][k] || 0)
-    .offset(d3.stackOffsetSilhouette)(rows);
-  let max = d3.max(stack.at(-1), (d) => d[1]),
-    peak = stack.at(-1).find((d) => d[1] === max).data[0],
-    y = d3.scaleLinear([-max, max], [290, 72]);
-  let area = d3
-    .area()
-    .x((d) => x(d.data[0]))
-    .y0((d) => y(d[0]))
-    .y1((d) => y(d[1]))
-    .curve(d3.curveMonotoneX);
-  let colors = [
-    "#5334bb",
-    "#8250f3",
-    "#bc77ff",
-    "#fc85be",
-    "#857bff",
-    "#5267e9",
-    "#2c9de0",
-    "#3cdbdd",
-    "#4562a9",
-  ];
-  for (let t of [first, 1990, 2000, 2010, last]) {
-    svg
-      .append("path")
-      .attr("d", "M" + x(t) + " 74v225")
-      .attr("stroke", "var(--line)")
-      .attr("stroke-dasharray", "3 5");
-    svg
-      .append("text")
-      .attr("x", x(t))
-      .attr("y", 322)
-      .attr("text-anchor", "middle")
-      .text(t);
-  }
-  svg
-    .append("clipPath")
-    .attr("id", "reveal")
-    .append("rect")
-    .attr("height", 340)
-    .transition()
-    .duration(motion() * 2.4)
-    .attr("width", 640);
-  let bands = svg
-    .append("g")
-    .attr("clip-path", "url(#reveal)")
-    .selectAll("path")
-    .data(stack)
-    .join("path")
-    .attr("fill", (d) => colors[d.index])
-    .attr("d", area);
-  interact(
-    bands,
-    (d, e) => {
-      let year = Math.round(x.invert(d3.pointer(e, svg.node())[0]));
-      return (
-        d.key + " · " + year + "\n" + M(rows[year - first]?.[1][d.key] || 0)
-      );
-    },
-    null,
-    (d) => bands.attr("opacity", (a) => (!d || d === a ? 1 : 0.5)),
-  );
-  svg
-    .append("path")
-    .attr("d", "M" + x(peak) + " 72v-34h112")
-    .attr("stroke", "var(--cyan)")
-    .attr("fill", "none");
-  svg
-    .append("circle")
-    .attr("cx", x(peak))
-    .attr("cy", 72)
-    .attr("r", 5)
-    .attr("fill", "var(--cyan)");
-  svg
-    .append("text")
-    .attr("class", "ink")
-    .attr("x", x(peak))
-    .attr("y", 27)
-    .style("font-size", "16px")
-    .text(peak + " · " + M(max * 2));
   // Vaisseau dessiné pixel par pixel dans le repère du graphique.
   let ship = svg
     .append("g")
@@ -204,7 +105,7 @@ export async function home(data) {
     [136, 62],
     [284, 96],
     [219, 47],
-    [90, 213],
+    [90, 190],
     [254, 245],
     [560, 107],
     [605, 228],
@@ -214,6 +115,7 @@ export async function home(data) {
       .attr("d", "M" + a + " " + b + "h10m-5-5v10")
       .attr("stroke", a % 3 ? "var(--accent)" : "var(--cyan)")
       .attr("stroke-width", 2);
+  drawHero(svg, keys, rows);
   let themes = [
     [
       "platforms",
@@ -247,14 +149,36 @@ export async function home(data) {
         `<div class="row">0${i + 1} <b>↗</b></div><svg viewBox="0 0 240 105" aria-hidden="true"></svg><h3>${title}</h3><p>${desc}</p>`,
       )
       .select("svg");
-    if (i === 0)
-      c.append("g")
-        .attr("transform", "translate(-8 -30) scale(.4 .46)")
-        .selectAll("path")
-        .data(stack)
+    if (i === 0) {
+      const series = keys
+        .slice(0, 5)
+        .map((k) =>
+          rows.map(([year, volumes]) => ({ year, value: volumes[k] })),
+        );
+      const px = d3.scaleLinear(
+        d3.extent(
+          series.flat().filter((d) => d.value != null),
+          (d) => d.year,
+        ),
+        [2, 238],
+      );
+      const py = d3.scaleLinear(
+        [0, d3.max(series.flat(), (d) => d.value)],
+        [100, 5],
+      );
+      const line = d3
+        .line()
+        .defined((d) => d.value != null)
+        .x((d) => px(d.year))
+        .y((d) => py(d.value));
+      c.selectAll("path")
+        .data(series)
         .join("path")
-        .attr("d", area)
-        .attr("fill", (d) => colors[d.index]);
+        .attr("fill", "none")
+        .attr("stroke", (_, j) => palette[j])
+        .attr("stroke-width", 2)
+        .attr("d", line);
+    }
     if (i === 1)
       for (let [j, k] of ["na", "pal", "jp"].entries()) {
         let vals = unique(data, "genre")

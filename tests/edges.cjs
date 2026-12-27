@@ -44,7 +44,7 @@ const { chromium } = require("playwright-core"),
         await p.click("#tools2 button");
         await p.selectOption("#f-top", "10");
         await p.selectOption("#f-speed", "400");
-        await p.selectOption("#f-layout", "stack");
+        await p.click("#tools1 button");
         await p.selectOption("#f-share", "%");
         await p.setViewportSize({ width: 1030, height: 800 });
         await wait();

@@ -12,9 +12,13 @@ Le script valide les types et les distributions avant de sélectionner les obser
 
 ## Plateformes
 
-Pour chaque année et chaque plateforme, on somme les volumes mondiaux. La part annuelle divise cette somme par le total des plateformes retenues la même année. La part de période est un ratio des sommes, sans moyenne des pourcentages annuels. Le classement des huit bandes principales repose sur le volume de la période. Les autres plateformes forment une seule bande. Une année sans fiche n’ajoute aucun volume au graphique, la part y est indéfinie. Les infobulles donnent priorité aux mesures annuelles sur la courbe interpolée.
+Pour chaque année de sortie et chaque plateforme, on additionne les ventes mondiales des fiches retenues. La part annuelle vaut 100 × volume de la plateforme / volume total filtré de la même année. Les parts de période et de décennie sont des ratios des sommes. Le filtre Plateforme limite aussi le dénominateur, avec une part de 100 % si le volume de la seule plateforme retenue est positif.
 
-Une décennie commence en 10 × partie entière de (année / 10). Les décennies aux extrémités peuvent être partielles. Les variations en points comparent la première et la dernière décennie représentées par des volumes positifs. Une plateforme sans fiche dans une décennie ne contribue pas au volume enregistré. Le classement animé conserve les plateformes individuelles.
+Les cinq premières courbes par défaut, ou les dix premières sur demande, sont classées selon le volume de la période filtrée. Le mode personnalisé permet de composer un autre ensemble. La légende et le choix des courbes changent uniquement les séries affichées. Les couleurs sont attribuées une fois selon le classement global. Les points relient les années successives observées. Un point isolé reste affiché. Une année manquante interrompt la ligne. Un zéro reste un point en volume et une part nulle si le dénominateur est positif. Quand le total est nul, la part est indéfinie.
+
+Les indicateurs et les barres décrivent l’année du repère en pointillés. Le classement annuel montre les cinq ou dix premières plateformes, dix en mode personnalisé, parmi toutes les plateformes filtrées. Le volume des barres reste exprimé en millions. Les rangs peuvent donc différer des courbes de tête de la période. Au chargement, le repère désigne l’année au volume le plus élevé. Pendant la lecture, le même curseur borne le tracé et pilote les rangs et les quatre indicateurs. Le survol compare les séries visibles sans déplacer l’année du classement. La frise mondiale reste entière pour situer la fenêtre choisie.
+
+Une décennie commence en 10 × partie entière de (année / 10). Les décennies aux extrémités peuvent être partielles. Pour mesurer une variation de part, on compare uniquement les plateformes renseignées dans les deux décennies extrêmes ayant des volumes positifs.
 
 ## Régions
 
