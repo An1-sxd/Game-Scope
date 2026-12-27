@@ -42,9 +42,9 @@ async function start() {
   ]);
   if (!index) await mod.home(data);
   else {
-    let [question, intro, a, b, read, method, limit] = mod.copy;
+    let [question, intro, a, b, read] = mod.copy;
     $("main").innerHTML =
-      `<div class="eyebrow">Analyse 0${index} / 04 · ${names[index]}</div><h1>${question.replace(" ?", "&nbsp;?")}</h1><p>${intro}</p><div class="controls" id="filters"><button id="reset">↺ Réinitialiser</button></div><small id="scope"></small><div id="kpis"></div><p id="empty" role="status"></p><div id="results">${panel(a, 1)}<details open><summary>Comment lire ce graphique ?</summary><p id="reading">${read}</p></details>${panel(b, 2)}<section class="analysis"><h2>Analyse et interprétation</h2><div id="story"></div></section></div><details><summary>Méthodologie</summary><p>${method}</p></details><details><summary>Limites des données</summary><p>${limit} Les ventes cumulées des fiches sont regroupées par année de sortie. Les sorties récentes sont peu couvertes, surtout après 2018. Plusieurs fiches peuvent correspondre au même titre sur une plateforme.</p></details>`;
+      `<div class="eyebrow">Analyse 0${index} / 04 · ${names[index]}</div><h1>${question.replace(" ?", "&nbsp;?")}</h1><p>${intro}</p><div class="controls" id="filters"><button id="reset">↺ Réinitialiser</button></div><small id="scope"></small><div id="kpis"></div><p id="empty" role="status"></p><div id="results">${panel(a, 1)}<details open><summary>Comment lire ce graphique ?</summary><p id="reading">${read}</p></details>${panel(b, 2)}<section class="analysis"><h2>Analyse et interprétation</h2><div id="story"></div></section></div>`;
     document
       .querySelectorAll("[data-export]")
       .forEach((b) => (b.onclick = () => exportSvg("plot" + b.dataset.export)));
