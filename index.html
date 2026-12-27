@@ -8,9 +8,15 @@
     </title>
     <link rel="icon" href="logo.svg" />
     <link rel="stylesheet" href="css/main.css" />
+    <link rel="stylesheet" href="css/rocket-intro.css" />
     <script>
       try {
         document.documentElement.dataset.theme = localStorage.theme || "dark";
+      } catch {}
+      try {
+        if (!sessionStorage.getItem("gamescope-intro-played") &&
+            !matchMedia("(prefers-reduced-motion: reduce)").matches)
+          document.documentElement.classList.add("launch-ready");
       } catch {}
     </script>
     <script src="vendor/d3.v7.min.js" defer></script>
@@ -21,6 +27,7 @@
     <main><p role="status">Chargement des données…</p></main>
     <footer>
       GameScope · Visualisation de données
+      <button id="replay-intro" hidden>Rejouer l'intro</button>
       <a href="docs/data-analysis.md">Diagnostic des données ↗</a>
     </footer>
     <div id="tip" role="tooltip"></div>

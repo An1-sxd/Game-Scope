@@ -191,7 +191,8 @@ export function drawHero(svg, keys, rows) {
   const step = 760,
     span = (last - first) * step,
     cycle = span + 1600;
-  let elapsed = 0,
+  let held = true,
+    elapsed = 0,
     previous,
     frame,
     hovering = false,
@@ -213,6 +214,7 @@ export function drawHero(svg, keys, rows) {
     cancelAnimationFrame(frame);
     previous = null;
     pulse.pause();
+    if (held) return;
     if (reduced.matches || hovering || focused) {
       marker.attr("opacity", 1);
       readout.attr("opacity", 1);
@@ -280,11 +282,25 @@ export function drawHero(svg, keys, rows) {
   const peak = d3.greatest(years, (t) =>
     d3.max(keys, (k) => byYear.get(t)?.[k]),
   );
-  render(reduced.matches ? peak : first, reduced.matches);
+  pulse.pause();
   new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting;
     sync();
   }).observe(svg.node());
   document.addEventListener("visibilitychange", sync);
   reduced.addEventListener("change", sync);
+  return (pause) => {
+    held = pause;
+    elapsed = 0;
+    hovering = focused = false;
+    if (held) {
+      traces.interrupt();
+      hide();
+    } else {
+      render(reduced.matches ? peak : first, reduced.matches);
+      for (const part of [marker, readout, foreground])
+        part.attr("opacity", reduced.matches ? 1 : 0);
+    }
+    sync();
+  };
 }

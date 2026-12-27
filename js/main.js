@@ -135,7 +135,7 @@ async function start() {
     }),
   );
   document
-    .querySelectorAll("section,.card")
+    .querySelectorAll("section:not(.hero[data-launch]),.card")
     .forEach((el) => observer.observe(el));
 }
 start().catch((e) => {

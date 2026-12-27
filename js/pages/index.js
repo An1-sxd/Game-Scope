@@ -10,7 +10,10 @@ import {
   motion,
 } from "../ui.js";
 export async function home(data) {
-  const coverage = await d3.json("data/processed/coverage.json");
+  const [coverage, intro] = await Promise.all([
+    d3.json("data/processed/coverage.json"),
+    import("../animations/rocket-intro.js").catch(() => null),
+  ]);
   const years = unique(data, "year"),
     first = years[0],
     last = years.at(-1);
@@ -28,7 +31,7 @@ export async function home(data) {
     " fiches pour " +
     fmt(unique(data, "title").length) +
     " titres distincts. Un titre peut apparaître sur plusieurs plateformes.";
-  kpis([
+  const metrics = [
     [
       "Fiches analysées",
       data.length,
@@ -54,17 +57,19 @@ export async function home(data) {
       "",
       "M3 5h18v16H3zM3 10h18M8 3v4m8-4v4",
     ],
-  ]);
+  ];
   const svg = d3.select(".art svg");
   const keys = rank(data, "platform").slice(0, 5).map(([key]) => key);
   const rows = d3
     .rollups(data, (games) => Object.fromEntries(rank(games, "platform")), (r) => r.year)
     .sort((a, b) => a[0] - b[0]);
   // Vaisseau dessiné pixel par pixel dans le repère du graphique.
-  let ship = svg
+  const dock = svg
     .append("g")
     .attr("transform", "translate(134 84) rotate(13) scale(4)");
-  let sprite = [
+  const ship = dock.append("g").attr("class", "rocket");
+  const flame = ship.append("g").attr("class", "exhaust");
+  const sprite = [
     "             www",
     "          wwwwwp",
     "        wwwbbwwp",
@@ -80,7 +85,7 @@ export async function home(data) {
   sprite.forEach((line, j) =>
     [...line].forEach((c, i) => {
       if (c !== " ")
-        ship
+        (j >= 8 && c === "t" ? flame : ship)
           .append("rect")
           .attr("x", i)
           .attr("y", j)
@@ -92,14 +97,7 @@ export async function home(data) {
           );
     }),
   );
-  if (motion())
-    ship.node().animate(
-      [
-        { translate: "-32px 12px", opacity: 0 },
-        { translate: "0px 0px", opacity: 1 },
-      ],
-      { duration: 1000, easing: "ease-out" },
-    );
+  const stars = svg.append("g").attr("class", "hero-stars");
   for (let [a, b] of [
     [50, 124],
     [136, 62],
@@ -110,12 +108,13 @@ export async function home(data) {
     [560, 107],
     [605, 228],
   ])
-    svg
+    stars
       .append("path")
-      .attr("d", "M" + a + " " + b + "h10m-5-5v10")
+      .attr("d", "M-5 0h10m-5-5v10")
+      .attr("transform", "translate(" + (a + 5) + " " + b + ")")
       .attr("stroke", a % 3 ? "var(--accent)" : "var(--cyan)")
       .attr("stroke-width", 2);
-  drawHero(svg, keys, rows);
+  const holdChart = drawHero(svg, keys, rows);
   let themes = [
     [
       "platforms",
@@ -233,4 +232,26 @@ export async function home(data) {
         .attr("fill", (_, j) => (j % 3 ? "#ffb559" : "#ff7968"))
         .attr("opacity", 0.68);
   });
+
+  function holdHome(held) {
+    holdChart(held);
+    if (held) {
+      kpis(metrics.map(([key, value, suffix, icon]) => [
+        key, typeof value === "number" ? "0" + suffix : value, suffix, icon
+      ]));
+      d3.selectAll("#kpis strong").each(function () { this.now = 0; });
+    } else kpis(metrics);
+  }
+  const launch = document.documentElement.classList.contains("launch-ready");
+  document.documentElement.classList.remove("launch-ready");
+  if (intro?.setup(ship.node(), holdHome, launch)) return;
+  holdHome(false);
+  if (motion())
+    dock.node().animate(
+      [
+        { translate: "-32px 12px", opacity: 0 },
+        { translate: "0px 0px", opacity: 1 },
+      ],
+      { duration: 1000, easing: "ease-out" },
+    );
 }
