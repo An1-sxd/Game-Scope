@@ -9,7 +9,8 @@ import {
   tip,
   hide,
 } from "../ui.js";
-import { labels, marketOf } from "./region-mapping.js";
+import { alpha3 } from "./iso-alpha3.js";
+import { labels, markets, marketOf } from "./region-mapping.js";
 
 // Un repère fixe pour que les gestes et les exports restent indépendants de la largeur CSS.
 export function createMap(world) {
@@ -62,21 +63,23 @@ export function createMap(world) {
     .attr("fill", "none")
     .attr("stroke", "var(--line)")
     .attr("pointer-events", "none");
+  const region = (d) => marketOf.get(alpha3(d));
   const countries = scene
     .selectAll(".country")
     .data(world.features)
     .join("path")
     .attr("class", "country")
     .attr("d", path)
-    .attr("data-iso", (d) => d.id)
-    .attr("data-market", (d) => marketOf.get(d.id))
+    .attr("data-iso", alpha3)
+    .attr("data-status", (d) => markets[region(d)]?.status)
+    .attr("data-market", (d) => region(d))
     .attr("fill", "var(--neutral)")
     .attr("stroke", "var(--panel)")
     .attr("stroke-width", 0.55)
     .attr("vector-effect", "non-scaling-stroke")
-    .attr("tabindex", (d) => (marketOf.has(d.id) ? 0 : -1));
+    .attr("tabindex", (d) => (region(d) ? 0 : -1));
   const mapped = countries
-    .filter((d) => marketOf.has(d.id))
+    .filter((d) => region(d))
     .attr("role", "button")
     .raise();
   const ring = scene
@@ -87,10 +90,8 @@ export function createMap(world) {
     .attr("cx", projection([138, 37])[0])
     .attr("cy", projection([138, 37])[1])
     .attr("pointer-events", "none");
-  // Repères schématiques, sans associer les pays survolés à une zone.
-  // PAL reste dans le bandeau comparatif, faute de position géographique unique.
   const badges = viewport.append("g").attr("class", "map-badges");
-  const anchors = { na: [-108, 51], jp: [138, 37] };
+  const anchors = { na: [-108, 51], pal: [15, 48], jp: [138, 37] };
   function place(transform) {
     badges.attr("display", transform.k > 1.12 ? "none" : null);
     badges.selectAll(".map-badge").attr("transform", (c) => {
@@ -134,7 +135,7 @@ export function createMap(world) {
     move().call(zoom.transform, d3.zoomIdentity);
   }
   function focus(k) {
-    const features = world.features.filter((d) => marketOf.get(d.id) === k);
+    const features = world.features.filter((d) => region(d) === k);
     if (k === "na") {
       move().call(
         zoom.transform,
@@ -145,7 +146,8 @@ export function createMap(world) {
       );
       return;
     }
-    if (!features.length) {
+    // Les territoires PAL sont répartis sur plusieurs continents.
+    if (k === "pal" || !features.length) {
       reset();
       return;
     }
@@ -185,7 +187,7 @@ export function createMap(world) {
     .append("text")
     .attr("x", 21)
     .attr("y", 61)
-    .text("Pays sans attribution vérifiée  ·  — valeur indisponible");
+    .text("Gris · hors périmètre     — valeur indisponible");
   if (motion())
     scene.node().animate([{ opacity: 0 }, { opacity: 1 }], {
       duration: 700,
@@ -196,14 +198,12 @@ export function createMap(world) {
   function highlight(k) {
     const selected = k || f.market;
     mapped
-      .style("opacity", (d) =>
-        !selected || marketOf.get(d.id) === selected ? 1 : 0.42,
-      )
+      .style("opacity", (d) => (!selected || region(d) === selected ? 1 : 0.42))
       .attr("stroke", (d) =>
-        marketOf.get(d.id) === selected ? "var(--text)" : "var(--panel)",
+        region(d) === selected ? "var(--text)" : "var(--panel)",
       )
       .attr("stroke-width", (d) =>
-        marketOf.get(d.id) === selected ? 1.8 : 0.6,
+        region(d) === selected ? (selected === "pal" ? 0.85 : 1.8) : 0.6,
       );
     badges
       .selectAll(".map-badge")
@@ -247,14 +247,16 @@ export function createMap(world) {
         }
       });
   }
-  const countryCell = (d) =>
-    model.active.cells.find((c) => c.k === marketOf.get(d.id));
+  const countryCell = (d) => model.active.cells.find((c) => c.k === region(d));
   const countryTip = (d) =>
     "Pays · " +
     d.properties.name +
     "\n" +
     (countryCell(d)
-      ? model.info(countryCell(d))
+      ? model.info(countryCell(d)) +
+        (markets[region(d)].status === "illustrative"
+          ? "\nPérimètre indicatif"
+          : "")
       : "Données régionales non disponibles.");
   events(countries, countryCell, countryTip);
   ocean.on("click", () => {
@@ -286,11 +288,11 @@ export function createMap(world) {
     subtitle.text(context);
     s.select("title").text("Carte des marchés · " + name + " · " + context);
     s.select("desc").text(
-      "Valeurs agrégées par marché. Seul le Japon est attribué. Comparaison des trois marchés sous le planisphère.",
+      "Ventes agrégées par marché. Périmètres indicatifs pour l’Amérique du Nord et les régions PAL. Japon confirmé.",
     );
     countries.attr("aria-label", countryTip);
     mapped
-      .attr("aria-pressed", (d) => f.market === marketOf.get(d.id))
+      .attr("aria-pressed", (d) => f.market === region(d))
       .interrupt()
       .transition()
       .duration(duration)
@@ -352,11 +354,7 @@ export function createMap(world) {
     pins
       .select("text")
       .style("font-size", compact ? "17px" : "13px")
-      .text(
-        (c) =>
-          (c.k === "jp" ? "Japon" : "A. Nord") +
-          (compact ? "" : " · " + label(val(c))),
-      );
+      .text((c) => markets[c.k].short + (compact ? "" : " · " + label(val(c))));
     place(d3.zoomTransform(viewport.node()));
     events(pins, (c) => c, info);
     const groups = tiles

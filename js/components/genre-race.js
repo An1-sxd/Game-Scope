@@ -30,8 +30,8 @@ export function setupRace() {
     <div id="mapTools" class="controls"></div>
     <div class="plot" id="world"><svg></svg></div>
     <p id="marketInfo"></p>
-    <p class="geo-note">Les données représentent des marchés régionaux agrégés. Les pays d'une même région partagent la même valeur. Les données individuelles par pays ne sont pas disponibles.</p>
-    <p>Seul le Japon est attribuable avec certitude. Les trois cases colorées comparent les marchés sans définir de frontières nationales pour l’Amérique du Nord ou les régions PAL.</p>
+    <p class="geo-note">La carte présente une représentation géographique indicative des marchés commerciaux. Les ventes sont agrégées par marché et ne correspondent pas aux ventes individuelles de chaque pays.</p>
+    <p>Le Japon est identifié dans la source. Les contours de l’Amérique du Nord (Canada et États-Unis) et des régions PAL (43 pays) sont approximatifs. Les territoires sans attribution restent gris.</p>
   </section>`,
   );
   $("#plot2").closest(".panel").after($("#results details"));

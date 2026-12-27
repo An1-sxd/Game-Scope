@@ -29,7 +29,7 @@ La source de calcul est exclusivement `data/raw/videogames.csv`, fourni dans le 
 
 Sur 64 016 fiches, 18 832 ont une date et des ventes mondiales, couvrant 12 935 titres et 39 plateformes de 1977 à 2020. Les volumes sont en millions d’unités cumulées, classées par année de sortie. Une fiche n’est pas nécessairement un titre unique. Couverture partielle, doublons possibles, forte absence de notes et frontières PAL indéterminées limitent toute généralisation.
 
-La carte utilise des données de marché. Seul le Japon a une correspondance nationale vérifiable. Les autres pays restent gris. Le repère nord-américain est schématique et le marché PAL figure dans le bandeau de comparaison. Voir la [méthode géographique](docs/methodology.md#carte-et-défilement-des-genres).
+La carte applique les valeurs régionales à des périmètres indicatifs pour l’Amérique du Nord et les régions PAL. Seul le Japon est directement identifié. Un survol ou un clic sur un pays coloré concerne tout son marché. Voir la [liste des pays](docs/region-coverage.md) et la [méthode géographique](docs/methodology.md#carte-et-défilement-des-genres).
 
 ## Régénérer les fichiers dérivés
 

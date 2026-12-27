@@ -41,11 +41,49 @@ const url = "http://127.0.0.1:8765/regions.html";
     await p.waitForSelector(".country");
     await wait(950);
     assert.equal(await p.locator(".country").count(), 241);
-    assert.equal(await p.locator(".country[data-market]").count(), 1);
-    assert.equal(
-      await p.locator(".country[data-market]").getAttribute("data-iso"),
-      "392",
-    );
+    const { marketOf } = await import("../js/charts/region-mapping.js");
+    const features = await p
+      .locator(".country")
+      .evaluateAll((nodes) =>
+        nodes.map((e) => ({ ...e.dataset, id: e.__data__.id })),
+      );
+    assert.equal(features.filter((f) => !f.iso).length, 5);
+    assert.equal(new Set(features.map((f) => f.iso).filter(Boolean)).size, 235);
+    assert.equal(marketOf.size, 46);
+    for (const f of features) {
+      assert.equal(f.market, marketOf.get(f.iso));
+      assert.equal(
+        f.status,
+        f.market === "jp" ? "verified" : f.market ? "illustrative" : undefined,
+      );
+      if (!f.iso) assert(!f.id);
+    }
+    for (const code of marketOf.keys())
+      assert(
+        features.some((f) => f.iso === code),
+        code,
+      );
+    const colors = async () =>
+      p.evaluate(() => {
+        const fills = {};
+        for (const e of document.querySelectorAll(".country")) {
+          const k = e.dataset.market,
+            fill = getComputedStyle(e).fill;
+          const reference = k
+            ? getComputedStyle(
+                document.querySelector(
+                  '.market[data-market="' + k + '"] .swatch',
+                ),
+              ).fill
+            : getComputedStyle(
+                document.querySelector(".country:not([data-iso])"),
+              ).fill;
+          if (fill !== reference)
+            throw Error("Couleur incorrecte " + e.dataset.iso);
+          if (k) fills[k] = fill;
+        }
+        return fills;
+      });
     assert.equal(await scale(), 1);
     const check = async (rows) => {
       const cells = await p
@@ -91,14 +129,7 @@ const url = "http://127.0.0.1:8765/regions.html";
           await p.locator("#f-activeGenre option:checked").innerText(),
         ),
       );
-      assert.equal(
-        await p
-          .locator(".country[data-market]")
-          .evaluate((el) => getComputedStyle(el).fill),
-        await p
-          .locator('.market[data-market="jp"] .swatch')
-          .evaluate((el) => getComputedStyle(el).fill),
-      );
+      await colors();
     };
     await check(data);
     const original = await genre();
@@ -139,13 +170,60 @@ const url = "http://127.0.0.1:8765/regions.html";
     await p.locator(".ocean").click({ position: { x: 8, y: 8 } });
     await wait(930);
     assert.equal(await p.locator('.market[aria-pressed="true"]').count(), 0);
-    await p.locator('.country[data-iso="250"]').focus();
+    for (const [iso, k] of [
+      ["USA", "na"],
+      ["AUS", "pal"],
+    ]) {
+      const target = p.locator('.country[data-iso="' + iso + '"]').first();
+      await target.evaluate((e) =>
+        e
+          .closest("svg")
+          .scrollIntoView({ block: "center", behavior: "instant" }),
+      );
+      const point = await target.evaluate((e) => {
+        const r = e.getBoundingClientRect();
+        for (let y = r.top + 2; y < r.bottom; y += 3)
+          for (let x = r.left + 2; x < r.right; x += 3)
+            if (document.elementFromPoint(x, y) === e) return [x, y];
+      });
+      assert(point, iso);
+      await p.mouse.move(...point);
+      await wait(350);
+      assert.equal(
+        await p.locator("#plot1 .col.ink").evaluate((e) => e.__data__),
+        k,
+      );
+      assert((await p.innerText("#tip")).includes("Périmètre indicatif"));
+      assert(
+        await p
+          .locator(".country[data-market], .groupBar")
+          .evaluateAll(
+            (es, k) =>
+              es.every(
+                (e) =>
+                  (getComputedStyle(e).opacity === "1") ===
+                  (e.dataset.market === k),
+              ),
+            k,
+          ),
+      );
+      await p.mouse.click(...point);
+      await wait(980);
+      await selected(k);
+      assert.equal(
+        await p.locator(".country[aria-pressed=true]").count(),
+        k === "na" ? 2 : 44,
+      );
+      await p.locator(".ocean").click({ position: { x: 8, y: 8 } });
+      await wait(980);
+    }
+    await p.locator('.country[data-iso="BRA"]').focus();
     assert(
       (await p.innerText("#tip")).includes(
         "Données régionales non disponibles.",
       ),
     );
-    const jp = p.locator('.country[data-iso="392"]');
+    const jp = p.locator('.country[data-iso="JPN"]');
     await jp.focus();
     await wait(320);
     assert((await p.innerText("#tip")).includes("Ventes régionales"));
@@ -200,6 +278,7 @@ const url = "http://127.0.0.1:8765/regions.html";
     await wait(600);
     console.log("Données, interactions, zoom, filtres, export OK");
     const domain = await p.locator("#legend1").innerText();
+    const before = await colors();
     await p.click(play);
     await p.selectOption("#f-speed", "0.5");
     await p.selectOption("#f-speed", "1.5");
@@ -211,6 +290,9 @@ const url = "http://127.0.0.1:8765/regions.html";
     await p.click(pause);
     let current = await genre();
     await wait(1850);
+    const after = await colors();
+    for (const k of ["na", "pal", "jp"])
+      assert.notEqual(before[k], after[k], k);
     assert.equal(await genre(), current);
     assert.equal(await p.locator("#legend1").innerText(), domain);
     await click(restart);

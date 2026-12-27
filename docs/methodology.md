@@ -4,7 +4,7 @@
 
 Le fichier source est `data/raw/videogames.csv`. Son schéma, son effectif et ses valeurs correspondent au [catalogue diffusé sur Kaggle](https://www.kaggle.com/datasets/asaniczka/video-game-sales-2024) et à cette [description de l’extraction](https://github.com/Laetitia-Deken/Video_Games_Analysis). Cette correspondance ne certifie ni la version exacte ni les droits de redistribution. Aucune donnée en ligne n’est fusionnée.
 
-La [base VGChartz](https://www.vgchartz.com/gamedb/) distingue les ventes PAL. PAL désigne ici le regroupement commercial hérité de la zone de diffusion vidéo PAL. Le CSV ne fournit ni pays ni frontières géographiques exhaustives. La [méthode VGChartz](https://www.vgchartz.com/methodology.php) signale la fin des estimations de ventes de logiciels fin 2018. Les chiffres officiels ultérieurs peuvent aussi porter sur les expéditions. Les 35 fiches de 2019 et 28 de 2020 sont trop rares pour interpréter le recul comme une tendance générale.
+La [base VGChartz](https://www.vgchartz.com/gamedb/) distingue les ventes PAL. PAL désigne ici un marché commercial. Les normes de télévision historiques ne permettent pas d’en déduire les frontières. Le CSV ne fournit ni pays ni frontières géographiques exhaustives. La [méthode VGChartz](https://www.vgchartz.com/methodology.php) signale la fin des estimations de ventes de logiciels fin 2018. Les chiffres officiels ultérieurs peuvent aussi porter sur les expéditions. Les 35 fiches de 2019 et 28 de 2020 sont trop rares pour interpréter le recul comme une tendance générale.
 
 Les colonnes de ventes expriment des millions d’exemplaires. Une valeur de 0,01 représente environ 10 000 unités. Les zéros peuvent refléter un arrondi. Un blanc reste inconnu. La note observée, sur dix, reste dans l’unité du fichier. Les années regroupent les jeux par date de sortie. Les totaux ne décrivent pas le calendrier des achats.
 
@@ -26,14 +26,13 @@ Pour une région R et un genre G, part = 100 × somme des volumes de G en R / so
 
 ### Carte et défilement des genres
 
-Le [catalogue VGChartz](https://www.vgchartz.com/gamedb/) distingue NA Sales, PAL Sales et Japan Sales. La [méthode de collecte](https://www.vgchartz.com/methodology.php) sépare le suivi des logiciels de celui du matériel. Le détail territorial des estimations de consoles ne valide pas les frontières historiques des marchés de jeux. Le CSV ne contient aucun code pays. Les attributions restent donc limitées aux correspondances directes.
+Le [catalogue VGChartz](https://www.vgchartz.com/gamedb/) distingue NA Sales, PAL Sales et Japan Sales. La [méthode de collecte](https://www.vgchartz.com/methodology.php) sépare le suivi des logiciels de celui du matériel. Le détail territorial des estimations de consoles ne valide pas les frontières historiques des marchés de jeux. Le CSV ne contient aucun code pays. Les sources consultées ne donnent aucune liste exhaustive des pays pour ces agrégats de logiciels. La carte conserve un périmètre fixe pour toutes les périodes et plateformes.
 
-| Colonne | Marché | Attribution territoriale dans `js/charts/region-mapping.js` |
-|---|---|---|
-| `jp_sales` | Japon | Japon, ISO 3166-1 numérique 392, nommé explicitement |
-| `na_sales` | Amérique du Nord | Aucune frontière vérifiée. Le repère schématique désigne le marché dans son ensemble. |
-| `pal_sales` | Régions PAL | Aucune liste de pays établie. La case interactive sous la carte évite de tracer une frontière hypothétique. |
-| `other_sales` | Autres marchés | Hors du champ de Q2 |
+- **Japon, vérifié.** Le champ `jp_sales` désigne explicitement le Japon (JPN).
+- **Amérique du Nord, illustrative.** Pour `na_sales`, la carte reprend le Canada et les États-Unis. Le [calendrier de lancement PS4 de Sony](https://sonyinteractive.com/en/press-releases/2013/playstation4-ps4-launches-november-15-in-north-america-november-29-in-europe-and-latin-america/) distingue ces deux pays de l’Amérique latine, où figure le Mexique.
+- **Régions PAL, illustratives.** Pour `pal_sales`, la carte réunit les pays du groupe européen de ce calendrier de 2013, Australie et Nouvelle-Zélande comprises, et les pays admissibles à [une offre PlayStation Plus de 2020](https://www.playstation.com/en-bh/legal/bfplus/). Cette union donne 43 pays, dont l’Afrique du Sud, plusieurs marchés du Moyen-Orient et l’Inde. Un [calendrier de sorties PAL](https://blog.playstation.com/archive/2009/10/29/ratchet-and-clank-a-crack-in-time-release-date-demo-info-and-more/) illustre le regroupement de pays européens avec l’Australie et la Nouvelle-Zélande. Ces exemples de distribution d’un éditeur ne prouvent aucune affiliation nationale chez VGChartz. Les autres pays restent sans attribution, sans présumer de leur présence ou absence dans les ventes.
+
+La [liste complète](region-coverage.md) détaille les pays et les exceptions. La [table ISO](../js/charts/iso-alpha3.js) convertit les identifiants numériques du fond en codes ISO 3166-1 alpha-3. La [configuration](../js/charts/region-mapping.js) distingue les attributions vérifiées et illustratives et rejette les codes dupliqués. Aucune correspondance par nom ne complète les identifiants manquants. Le clic sur PAL conserve une vue mondiale pour montrer les territoires dispersés.
 
 Le gris signale une attribution inconnue. Les cases de la matrice et de la carte utilisent un tiret quand la mesure est indisponible. Un volume publié de zéro reste numérique. Si le dénominateur régional est nul, la part est indéfinie. Les ventes sont additionnées par genre et marché avant de consulter les géométries. Les pays ne participent à aucun total, rang ou calcul de part. Un rang vaut un plus le nombre de genres dont le volume connu est strictement supérieur dans la région, avec égalité au même rang.
 
