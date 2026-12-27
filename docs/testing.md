@@ -32,10 +32,21 @@ Le scénario `node tests/platforms.cjs` lit directement `data/processed/annual.c
 
 Le test distingue l’absence de fiche PS2 en 2019 du zéro WiiU en 2020. Il vérifie aussi la rupture de ligne, le survol comparatif, l’atténuation des autres courbes, les boutons de légende et la sélection personnalisée sur mobile. La [capture de la vue principale](../tests/screens/platforms-panel.png) montre les commandes communes.
 
+## Carte et comparaisons régionales de Q2
+
+Le scénario `node tests/regions.cjs` a terminé sans erreur dans Edge. La vérification indépendante additionne les volumes des fiches de `games.json` pour chaque couple genre et marché, puis compare les résultats aux cellules des graphiques. Elle contrôle le total de 100 % pour chaque marché à dénominateur positif. La vérification a porté sur toute la base puis sur les sorties PS3 de 2008 à 2013. Le nombre d’entités géographiques n’intervient dans aucune somme.
+
+- 241 géométries, dont une seule attribution nationale (Japon, 392). Les valeurs des cases de marché concordent avec la matrice. Une zone non attribuée affiche le message d’indisponibilité.
+- Contrôle des deux mesures, du choix des genres et des marchés, du survol, du focus clavier, du retour au monde, du déplacement et de la sélection par l’océan. L’export SVG en thème clair est analysé comme XML avec contrôle du titre, de la présence des géométries, des couleurs et des 21 arrêts de dégradé.
+- Contrôle de l’arrêt initial, des commandes manuelles, du changement de vitesse, de la pause, du retour au début, du passage du dernier genre au premier et de la stabilité de l’échelle pendant la lecture.
+- Le test distingue la valeur japonaise absente du genre Éducation du zéro publié pour Simulation sur X360 en 2010. Il vérifie une sélection vide puis la réinitialisation. Une émulation tactile à 390 × 844 a activé un marché puis une cellule. Le pincement sur appareil physique reste à vérifier.
+
+Les scénarios généraux `check.cjs` et `edges.cjs` ont aussi été exécutés. Seules les captures de la page Régions ont été actualisées. La matrice et la carte sont côte à côte aux trois largeurs de bureau et empilées à 768 et 390 pixels. Les barres occupent toute la largeur sur la ligne suivante.
+
 ## Inspection visuelle
 
 25 captures de pages entières avec des fenêtres de 1 920 × 1 080, 1 366 × 768, 1 024 × 768, 768 × 1 024 et 390 × 844 pixels CSS. Aucun dépassement horizontal du document détecté sur ces dimensions. Les planches ci-dessous sont générées par `tests/review.cjs` et les fichiers individuels se trouvent dans le même dossier.
 
 [Accueil](../tests/screens/index-review.png) · [Plateformes](../tests/screens/platforms-review.png) · [Régions](../tests/screens/regions-review.png) · [Éditeurs](../tests/screens/publishers-review.png) · [Notes](../tests/screens/ratings-review.png)
 
-Les contrôles portent sur des parcours représentatifs. La parité visuelle des huit fichiers exportés dans des logiciels tiers, toutes les permutations de filtres, les lecteurs d’écran, les autres moteurs de navigateur et la cadence sur le matériel universitaire précis restent à vérifier. Les miniatures et captures documentent l’interface. Les graphiques du site sont générés en SVG à partir des données.
+Les contrôles portent sur des parcours représentatifs. La parité visuelle des neuf fichiers exportés dans des logiciels tiers, toutes les permutations de filtres, les lecteurs d’écran, les autres moteurs de navigateur et la cadence sur le matériel universitaire précis restent à vérifier. Les miniatures et captures documentent l’interface. Les graphiques du site sont générés en SVG à partir des données.

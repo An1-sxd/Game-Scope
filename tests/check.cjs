@@ -110,7 +110,7 @@ const { chromium } = require("playwright-core"),
         await click("#theme");
         continue;
       }
-      assert.equal(await p.locator(".plot svg:has(rect)").count(), 2);
+      assert.equal(await p.locator(".plot svg:has(rect)").count(), name==="regions"?3:2);
       if (name === "platforms") {
         await click("#tools2 button");
         await wait(930);
@@ -124,7 +124,7 @@ const { chromium } = require("playwright-core"),
       if (name === "regions") {
         await click(".cell");
         await p.selectOption("#f-zone", "jp");
-        await p.selectOption("#f-unit", "volume");
+        await click('[data-unit="volume"]');
         await p.selectOption("#f-sort", "gap");
       }
       if (name === "publishers") {

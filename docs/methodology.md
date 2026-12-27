@@ -24,6 +24,23 @@ Une décennie commence en 10 × partie entière de (année / 10). Les décennies
 
 Pour une région R et un genre G, part = 100 × somme des volumes de G en R / somme des volumes renseignés en R. Une absence complète de données pour le couple produit un tiret. Un dénominateur nul rend la part indéfinie. Trier par volume cumulé utilise les trois zones. Le contraste régional est l’étendue des trois parts, en points. Une faible étendue peut correspondre à un genre partout minoritaire. Les grands écarts peuvent aussi refléter des différences de collecte.
 
+### Carte et défilement des genres
+
+Le [catalogue VGChartz](https://www.vgchartz.com/gamedb/) distingue NA Sales, PAL Sales et Japan Sales. La [méthode de collecte](https://www.vgchartz.com/methodology.php) sépare le suivi des logiciels de celui du matériel. Le détail territorial des estimations de consoles ne valide pas les frontières historiques des marchés de jeux. Le CSV ne contient aucun code pays. Les attributions restent donc limitées aux correspondances directes.
+
+| Colonne | Marché | Attribution territoriale dans `js/charts/region-mapping.js` |
+|---|---|---|
+| `jp_sales` | Japon | Japon, ISO 3166-1 numérique 392, nommé explicitement |
+| `na_sales` | Amérique du Nord | Aucune frontière vérifiée. Le repère schématique désigne le marché dans son ensemble. |
+| `pal_sales` | Régions PAL | Aucune liste de pays établie. La case interactive sous la carte évite de tracer une frontière hypothétique. |
+| `other_sales` | Autres marchés | Hors du champ de Q2 |
+
+Le gris signale une attribution inconnue. Les cases de la matrice et de la carte utilisent un tiret quand la mesure est indisponible. Un volume publié de zéro reste numérique. Si le dénominateur régional est nul, la part est indéfinie. Les ventes sont additionnées par genre et marché avant de consulter les géométries. Les pays ne participent à aucun total, rang ou calcul de part. Un rang vaut un plus le nombre de genres dont le volume connu est strictement supérieur dans la région, avec égalité au même rang.
+
+La matrice et le planisphère partagent une échelle séquentielle allant de zéro au maximum de toutes les cellules connues des trois marchés dans la période et sur la plateforme retenues. Le changement de genre et la sélection géographique ne modifient pas ces bornes. Le classement régional et le plus grand écart de parts restent visibles avec les valeurs du genre actif. Les barres peuvent inclure plusieurs genres en mode manuel. La lecture suit un genre à la fois dans l’ordre de tri de la matrice. Une sélection manuelle de genre interrompt la lecture. Recommencer revient au premier genre en pause. La durée par genre est de trois secondes divisées par la vitesse choisie.
+
+**Fond cartographique.** Le fichier local `data/geo/world.geojson` contient les 241 entités de `countries-50m.json` de [World Atlas 2.0.2](https://github.com/topojson/world-atlas), diffusé à partir de Natural Earth, échelle 1:50 000 000. Les frontières constituent un fond de repérage contemporain, sans reconstitution historique. Les identifiants numériques sont conservés quand ils existent. Conversion locale de la collection `objects.countries` avec `topojson-client@3.1.0` et sa fonction `feature`, coordonnées arrondies à quatre décimales. Les noms français proviennent de `Intl.DisplayNames` avec conversion des codes par `i18n-iso-countries@7.14.0` et libellés explicites pour les exceptions. Ces outils de conversion ne sont pas requis pour consulter la carte. La [licence du fond](../data/geo/LICENSE-world-atlas) accompagne le fichier. Le rendu utilise Natural Earth 1 et des chemins SVG. La carte n’appelle aucun service distant.
+
 ## Entreprises
 
 Chaque entreprise reçoit une part sᵢ = 100 × Vᵢ / ΣVⱼ parmi les entreprises identifiées du rôle étudié. Pour les parts classées en ordre décroissant, CRk = Σ sᵢ pour i ≤ k. HHI = Σ sᵢ², entre 0 et 10 000 lorsque le volume est positif. Le nombre de rangs affichés ne modifie aucun dénominateur. Le seuil inclut le premier rang qui atteint ou dépasse la cible. Les entreprises à ventes nulles ont une contribution nulle et aucune surface. Les identités composites restent des libellés du fichier, sans ventilation spéculative.
