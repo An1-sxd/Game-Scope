@@ -1,4 +1,4 @@
-import { M, palette, tip, hide } from "../ui.js";
+import { M, palette } from "../ui.js";
 
 export function drawHero(svg, keys, rows) {
   // Le même classement global que Q1 détermine les cinq couleurs.
@@ -155,9 +155,6 @@ export function drawHero(svg, keys, rows) {
         .text(leader || "Sans fiche")
         .style("fill", leader ? color(leader) : "var(--muted)");
       volume.text(leader ? M(sales[leader]) : "");
-      svg
-        .attr("aria-valuenow", year)
-        .attr("aria-valuetext", [year, leader, M(sales[leader])].join(" · "));
       traces
         .interrupt()
         .transition()
@@ -195,8 +192,6 @@ export function drawHero(svg, keys, rows) {
     elapsed = 0,
     previous,
     frame,
-    hovering = false,
-    focused = false,
     visible = false;
   function tick(now) {
     if (previous != null) elapsed = (elapsed + now - previous) % cycle;
@@ -215,7 +210,7 @@ export function drawHero(svg, keys, rows) {
     previous = null;
     pulse.pause();
     if (held) return;
-    if (reduced.matches || hovering || focused) {
+    if (reduced.matches) {
       marker.attr("opacity", 1);
       readout.attr("opacity", 1);
       foreground.attr("opacity", 1);
@@ -225,60 +220,6 @@ export function drawHero(svg, keys, rows) {
       frame = requestAnimationFrame(tick);
     }
   }
-  function explore(year) {
-    const t = Math.max(first, Math.min(last, year));
-    elapsed = (t - first) * step;
-    render(t, true);
-  }
-  svg
-    .attr("aria-valuemin", first)
-    .attr("aria-valuemax", last)
-    .style("cursor", "crosshair")
-    .style("touch-action", "pan-y")
-    .on("pointerenter", () => {
-      hovering = true;
-      sync();
-    })
-    .on("pointermove pointerdown", (e) => {
-      explore(Math.round(x.invert(d3.pointer(e, svg.node())[0])));
-      const sales = byYear.get(selected) || {};
-      tip(
-        e,
-        [
-          "Sorties de " + selected,
-          ...keys.map(
-            (k) => k + " · " + (sales[k] == null ? "Sans fiche" : M(sales[k])),
-          ),
-        ].join("\n"),
-      );
-    })
-    .on("pointerleave pointercancel", () => {
-      hovering = false;
-      hide();
-      sync();
-    })
-    .on("focus", () => {
-      focused = svg.node().matches(":focus-visible");
-      sync();
-    })
-    .on("blur", () => {
-      focused = false;
-      sync();
-    })
-    .on("keydown", (e) => {
-      const next = {
-        ArrowLeft: selected - 1,
-        ArrowRight: selected + 1,
-        Home: first,
-        End: last,
-      }[e.key];
-      if (next != null) {
-        e.preventDefault();
-        focused = true;
-        sync();
-        explore(next);
-      }
-    });
   const peak = d3.greatest(years, (t) =>
     d3.max(keys, (k) => byYear.get(t)?.[k]),
   );
@@ -292,10 +233,8 @@ export function drawHero(svg, keys, rows) {
   return (pause) => {
     held = pause;
     elapsed = 0;
-    hovering = focused = false;
     if (held) {
       traces.interrupt();
-      hide();
     } else {
       render(reduced.matches ? peak : first, reduced.matches);
       for (const part of [marker, readout, foreground])

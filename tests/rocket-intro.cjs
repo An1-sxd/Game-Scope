@@ -93,7 +93,16 @@ const sizes = [
       ),
       "18832",
     );
-    assert(+(await p.getAttribute(".art svg", "aria-valuenow")) > 1994);
+    const year = p.locator(".hero-lines tspan").first();
+    await p.waitForFunction(() => +document.querySelector(".hero-lines tspan").textContent > 1994);
+    const chart = p.locator(".art svg");
+    const box = await chart.boundingBox();
+    const before = +(await year.textContent());
+    await p.mouse.move(box.x + box.width * 0.8, box.y + box.height / 2);
+    await p.waitForTimeout(1000);
+    assert.equal(await p.locator("#tip.on").count(), 0);
+    assert(+(await year.textContent()) > before);
+    assert.equal(await chart.getAttribute("tabindex"), null);
     for (let i = 0; i < 2; i++) {
       await p.reload();
       await start();
