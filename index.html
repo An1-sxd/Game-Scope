@@ -10,14 +10,15 @@
     <link rel="stylesheet" href="css/main.css" />
     <link rel="stylesheet" href="css/rocket-intro.css" />
     <script>
+      document.documentElement.dataset.theme = "dark";
       try {
-        document.documentElement.dataset.theme = localStorage.theme || "dark";
+        localStorage.setItem("theme", "dark");
       } catch {}
       try {
-        if (!sessionStorage.getItem("gamescope-intro-played") &&
-            !matchMedia("(prefers-reduced-motion: reduce)").matches)
-          document.documentElement.classList.add("launch-ready");
+        sessionStorage.removeItem("gamescope-intro-played");
       } catch {}
+      if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+        document.documentElement.classList.add("launch-ready");
     </script>
     <script src="vendor/d3.v7.min.js" defer></script>
     <script type="module" src="js/main.js"></script>

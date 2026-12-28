@@ -107,12 +107,10 @@ const { chromium } = require("playwright-core"),
       await wait(350);
       if (name === "index") {
         await click("#theme");
+        assert.equal(await p.locator("html").getAttribute("data-theme"), "light");
         await p.reload();
-        assert.equal(
-          await p.locator("html").getAttribute("data-theme"),
-          "light",
-        );
-        await click("#theme");
+        assert.equal(await p.locator("html").getAttribute("data-theme"), "dark");
+        assert.equal(await p.evaluate(() => localStorage.theme), "dark");
         continue;
       }
       assert.equal(await p.locator(".plot svg:has(rect)").count(), name==="regions"?3:2);

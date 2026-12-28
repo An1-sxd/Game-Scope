@@ -7,8 +7,9 @@
     <link rel="icon" href="logo.svg" />
     <link rel="stylesheet" href="css/main.css" />
     <script>
+      document.documentElement.dataset.theme = "dark";
       try {
-        document.documentElement.dataset.theme = localStorage.theme || "dark";
+        localStorage.setItem("theme", "dark");
       } catch {}
     </script>
     <script src="vendor/d3.v7.min.js" defer></script>

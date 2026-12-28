@@ -46,12 +46,6 @@ const sizes = [
       assert.equal(await p.locator(".art .rocket").count(), 1);
       assert.equal(await p.locator(".rocket").getAttribute("transform"), null);
       assert.equal(await p.locator(".exhaust").getAttribute("transform"), null);
-      assert.equal(
-        await p.evaluate(() =>
-          sessionStorage.getItem("gamescope-intro-played"),
-        ),
-        "1",
-      );
     }
     await p.goto(url);
     await start();
@@ -100,9 +94,12 @@ const sizes = [
       "18832",
     );
     assert(+(await p.getAttribute(".art svg", "aria-valuenow")) > 1994);
-    await p.reload();
-    await p.waitForSelector(".art .rocket");
-    await landed();
+    for (let i = 0; i < 2; i++) {
+      await p.reload();
+      await start();
+      await step(5001);
+      await landed();
+    }
     for (const t of [300, 1000, 2000, 3000, 4000, 4700]) {
       await p.click("#replay-intro");
       await start();
@@ -116,9 +113,9 @@ const sizes = [
     await p.waitForSelector(".series");
     assert.equal(await p.locator("#launch").count(), 0);
     await p.click(".brand");
-    await p.waitForSelector(".art .rocket");
+    await start();
+    await step(5001);
     await landed();
-    await p.evaluate(() => sessionStorage.clear());
     await p.emulateMedia({ reducedMotion: "reduce" });
     await p.reload();
     await p.waitForSelector(".art .rocket");

@@ -1,6 +1,5 @@
 import { space } from "./space.js";
 
-const storageKey = "gamescope-intro-played";
 const duration = 5;
 const clamp = (x) => Math.max(0, Math.min(1, x));
 const ease = (t, start, end) =>
@@ -139,7 +138,7 @@ export function setup(rocket, holdHome, first) {
       py = 0,
       mx = 0,
       my = 0;
-    function finish(mark = true) {
+    function finish() {
       if (!running) return;
       running = false;
       cancelAnimationFrame(frame);
@@ -154,14 +153,9 @@ export function setup(rocket, holdHome, first) {
       document.documentElement.classList.remove("launching", "reserve-gutter");
       for (const el of roots) el.inert = false;
       holdHome(false);
-      if (mark) {
-        try {
-          sessionStorage.setItem(storageKey, "1");
-        } catch {}
-      }
     }
     function fail(error) {
-      finish(false);
+      finish();
       console.warn("GameScope intro", error);
     }
     try {
@@ -200,7 +194,7 @@ export function setup(rocket, holdHome, first) {
         svg = d3.select(stage.querySelector("svg"));
       const context = canvas.getContext("2d");
       if (!context) {
-        finish(false);
+        finish();
         return true;
       }
       const paint = space(
@@ -308,7 +302,7 @@ export function setup(rocket, holdHome, first) {
       }
       document.addEventListener("visibilitychange", sync, options);
       reduced.addEventListener("change", () => finish(), options);
-      window.addEventListener("pagehide", () => finish(false), options);
+      window.addEventListener("pagehide", () => finish(), options);
       sync();
     } catch (error) {
       fail(error);
