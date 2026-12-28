@@ -377,6 +377,7 @@ function interfaceEntrance(el) {
 }
 
 export function observeCharts() {
+  const root = $("main"), owner = actions;
   const preference = matchMedia("(prefers-reduced-motion: reduce)");
   if (preference.matches || !window.IntersectionObserver) return;
   const jobs = new Map(),
@@ -393,7 +394,7 @@ export function observeCharts() {
     if (job.legend) job.legend.style.opacity = "";
   }
   function interrupt() {
-    d3.selectAll("#kpis strong").interrupt(name);
+    d3.select(root).selectAll("#kpis strong").interrupt(name);
     for (const [host, job] of jobs) if (job.started) finish(host);
   }
   function stop() {
@@ -401,7 +402,7 @@ export function observeCharts() {
     for (const host of jobs.keys()) finish(host);
     observer?.disconnect();
     events.abort();
-    actions.beforeDraw = actions.finishEntrance = null;
+    owner.beforeDraw = owner.finishEntrance = null;
   }
   function play(host) {
     observer.unobserve(host);
@@ -448,6 +449,7 @@ export function observeCharts() {
   try {
     observer = new IntersectionObserver(
       (entries) => {
+        if (!root.isConnected) return;
         for (const { target, isIntersecting, intersectionRatio } of entries) {
           if (!isIntersecting || intersectionRatio < 0.2) continue;
           if (target.classList.contains("plot")) play(target);
@@ -467,7 +469,7 @@ export function observeCharts() {
       host.dataset.entrance = "waiting";
       if (legend) legend.style.opacity = "0";
     });
-    document
+    root
       .querySelectorAll(
         ".eyebrow,h1,h1+p,#filters,.panel h2,.panel .controls,#kpis article,.analysis",
       )
@@ -504,15 +506,16 @@ export function observeCharts() {
       interrupt();
     }
     for (const event of ["pointerdown", "focusin", "keydown", "click", "input"])
-      document.addEventListener(event, interact, options);
-    document.addEventListener(
+      root.addEventListener(event, interact, options);
+    root.addEventListener("deactivate", interrupt, options);
+    root.addEventListener(
       "pointermove",
       (e) => {
         if (e.target.closest?.(".plot,.legend")) interact(e);
       },
       options,
     );
-    document.addEventListener(
+    root.addEventListener(
       "wheel",
       (e) => {
         if (e.target.closest?.(".stage")) interact(e);

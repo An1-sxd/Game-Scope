@@ -1,5 +1,10 @@
-export const $ = (s) => document.querySelector(s),
-  page = document.body.dataset.page;
+export const $ = (s) => document.querySelector(s);
+// ES module live bindings follow the single view attached to the document.
+export let page = document.body.dataset.page, state, defaults, actions;
+export function bindView(view) {
+  ({ page, state, defaults, actions } = view);
+  document.body.dataset.page = page;
+}
 export const motion = () =>
   matchMedia("(prefers-reduced-motion: reduce)").matches ||
   document.hidden ||
@@ -67,9 +72,6 @@ export const rank = (data, key) =>
       (r) => r[key],
     )
     .sort((a, b) => b[1] - a[1]);
-export const state = {},
-  defaults = {},
-  actions = {};
 export function update(patch) {
   Object.assign(state, patch);
   for (let [k, v] of Object.entries(patch)) {
@@ -84,10 +86,14 @@ export function update(patch) {
   actions.draw();
 }
 export function debounce(fn, ms = 140) {
+  const owner = actions;
   let t;
   return (...a) => {
     clearTimeout(t);
-    t = setTimeout(() => fn(...a), ms);
+    t = setTimeout(() => {
+      if (owner === actions) fn(...a);
+      else owner.pending.set(fn, () => fn(...a));
+    }, ms);
   };
 }
 export function control(
@@ -114,6 +120,9 @@ export function control(
   if (choices === "checkbox") el.property("checked", value);
   else el.property("value", value);
   defaults[key] = state[key] = value;
+  const search = debounce((v) => {
+    if (el.property("value") === v) callback(v);
+  });
   el.on(select || choices === "checkbox" ? "change" : "input", function () {
     let v =
       choices === "checkbox"
@@ -122,12 +131,8 @@ export function control(
           ? +this.value
           : this.value;
     if (choices === "range") wrap.select("output").text(v);
-    if (choices === "search") {
-      clearTimeout(this.pending);
-      this.pending = setTimeout(() => {
-        if (this.value === v) callback(v);
-      }, 140);
-    } else if (callback) callback(v);
+    if (choices === "search") search(v);
+    else if (callback) callback(v);
     else update({ [key]: v });
   });
   return el;

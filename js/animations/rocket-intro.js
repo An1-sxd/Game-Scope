@@ -303,6 +303,7 @@ export function setup(rocket, holdHome, first) {
       document.addEventListener("visibilitychange", sync, options);
       reduced.addEventListener("change", () => finish(), options);
       window.addEventListener("pagehide", () => finish(), options);
+      document.querySelector("main").addEventListener("deactivate", finish, options);
       sync();
     } catch (error) {
       fail(error);

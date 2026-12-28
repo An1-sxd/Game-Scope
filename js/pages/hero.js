@@ -1,4 +1,4 @@
-import { M, palette } from "../ui.js";
+import { M, palette, actions } from "../ui.js";
 
 export function drawHero(svg, keys, rows) {
   // Le même classement global que Q1 détermine les cinq couleurs.
@@ -209,7 +209,7 @@ export function drawHero(svg, keys, rows) {
     cancelAnimationFrame(frame);
     previous = null;
     pulse.pause();
-    if (held) return;
+    if (held || !svg.node().isConnected) return;
     if (reduced.matches) {
       marker.attr("opacity", 1);
       readout.attr("opacity", 1);
@@ -224,6 +224,12 @@ export function drawHero(svg, keys, rows) {
     d3.max(keys, (k) => byYear.get(t)?.[k]),
   );
   pulse.pause();
+  actions.deactivate = () => {
+    cancelAnimationFrame(frame);
+    pulse.pause();
+    visible = false;
+  };
+  actions.activate = sync;
   new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting;
     sync();

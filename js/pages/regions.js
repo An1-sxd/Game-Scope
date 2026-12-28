@@ -18,7 +18,6 @@ import {
   motion,
 } from "../ui.js";
 import { setupRace } from "../components/genre-race.js";
-import { loadDataset } from "../datasets.js";
 import { createMap } from "../charts/choropleth.js";
 import { keys, labels, markets } from "../charts/region-mapping.js";
 
@@ -31,7 +30,6 @@ export const copy = [
   "Chaque part divise les ventes connues du genre par toutes les ventes connues de la région filtrée. Le rang utilise les ventes renseignées dans ce marché. Les écarts en points nécessitent trois parts calculables. Le filtre de région cible la matrice. La carte et les barres comparent toujours les trois zones.",
   "Les volumes reflètent aussi la disponibilité des jeux, la distribution des consoles et le marketing. La couverture diffère entre les régions. Les limites nationales des marchés PAL et nord-américain ne sont pas établies pour ces données.",
 ];
-const world = await loadDataset("world");
 
 // Les sommes sont calculées avant toute jointure géographique. Les absences
 // restent nulles, même si le volume des fiches connues est égal à zéro.
@@ -71,7 +69,7 @@ function aggregate(data) {
   return { rows, cells };
 }
 
-export function init() {
+export function init(data, world) {
   const race = setupRace(),
     map = createMap(world);
   const options = keys.map((k) => [k, labels[k]]);

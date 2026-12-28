@@ -2,6 +2,7 @@ import {
   $,
   state as f,
   defaults,
+  actions,
   control,
   button,
   genre,
@@ -97,6 +98,10 @@ export function setupRace() {
     f.playing = false;
     display();
   }
+  actions.deactivate = () => clearInterval(timer);
+  actions.activate = () => {
+    if (f.playing) schedule();
+  };
   function schedule() {
     clearInterval(timer);
     timer = setInterval(() => {

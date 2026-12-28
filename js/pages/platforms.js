@@ -152,6 +152,14 @@ export function init(data) {
     history = true;
     move(start ? f.from : f.year, false);
     playButton.attr("aria-pressed", "true");
+    schedule();
+  }
+  actions.deactivate = () => clearInterval(timer);
+  actions.activate = () => {
+    if (timer) schedule();
+  };
+  function schedule() {
+    clearInterval(timer);
     timer = setInterval(() => {
       if (document.hidden) return;
       if ($("#results").hidden) {

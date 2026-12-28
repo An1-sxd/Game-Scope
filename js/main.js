@@ -9,15 +9,14 @@ import {
   genre,
   control,
   update,
-  debounce,
+  bindView,
   exportSvg,
   hide,
   motion,
   fmt,
 } from "./ui.js";
 const pages = ["index", "platforms", "regions", "publishers", "ratings"],
-  names = ["Accueil", "Plateformes", "Régions", "Éditeurs", "Notes et ventes"],
-  index = pages.indexOf(page);
+  names = ["Accueil", "Plateformes", "Régions", "Éditeurs", "Notes et ventes"];
 $("header").innerHTML =
   `<div class="wrap"><a class="brand" href="index.html"><img src="logo.svg" width="39" alt="">Game<span>Scope</span></a><nav>${pages.map((p, i) => '<a href="' + p + '.html" ' + (p === page ? 'aria-current="page"' : "") + ">" + names[i] + "</a>").join("")}</nav><button id="theme" aria-label="Changer de thème"><svg class="icon" viewBox="0 0 24 24"></svg></button><button id="menu" aria-expanded="false" aria-label="Menu">☰</button></div>`;
 $("#menu").onclick = (e) =>
@@ -31,13 +30,10 @@ const panel = (name, i, description) => {
   const note = !(page === "platforms" && i === 1) && !(page === "regions" && i === 2);
   return `<section class="panel"><div class="row"><h2>${name}</h2><button data-export="${i}">↓ Exporter en SVG</button></div><div class="controls" id="tools${i}"></div>${legend ? `<div id="legend${i}" class="legend"></div>` : ""}<div class="plot" id="plot${i}"><svg><desc>${description}</desc></svg></div>${note ? `<p id="note${i}"></p>` : ""}</section>`;
 };
-async function start() {
-  const [data, mod, entrances] = await Promise.all([
-    loadDataset("games"),
-    import("./pages/" + page + ".js"),
-    index ? import("./entrances.js").catch(() => null) : null,
-  ]);
-  if (!index) await mod.home(data);
+function initialize(data, mod, extra, animation, first) {
+  const index = pages.indexOf(page);
+  const entrances = index ? animation : null;
+  if (!index) mod.home(data, extra, animation, first);
   else {
     let [question, intro, a, b, read] = mod.copy;
     $("main").innerHTML =
@@ -71,7 +67,7 @@ async function start() {
         ],
         "",
       );
-    const render = mod.init(data);
+    const render = mod.init(data, extra);
     actions.draw = () => {
       actions.beforeDraw?.();
       let d = data.filter(
@@ -106,20 +102,11 @@ async function start() {
     d3.timerFlush();
     actions.initialDraw = false;
     entrances?.observeCharts();
-    let width = $("main").clientWidth;
-    new ResizeObserver(
-      debounce(() => {
-        if (width !== $("main").clientWidth) {
-          width = $("main").clientWidth;
-          actions.draw();
-        }
-      }),
-    ).observe($("main"));
   }
   if (index || !window.IntersectionObserver) return;
   const observer = new IntersectionObserver((entries) =>
     entries.forEach(({ target, isIntersecting }) => {
-      if (isIntersecting) {
+      if (isIntersecting && target.isConnected) {
         target.animate(
           [
             { opacity: 0.3, transform: "translateY(10px)" },
@@ -135,8 +122,180 @@ async function start() {
     .querySelectorAll("section:not(.hero[data-launch]),.card")
     .forEach((el) => observer.observe(el));
 }
-start().catch((e) => {
-  console.error(e);
-  $("main").textContent =
-    "Impossible de charger les données. Vérifiez le serveur local et les fichiers du projet.";
+
+const views = new Map();
+const styles = { index: "css/rocket-intro.css", regions: "css/regions.css" };
+const sheets = new Map();
+const replay = $("#replay-intro") ?? document.createElement("button");
+if (!replay.id) {
+  replay.id = "replay-intro";
+  replay.textContent = "Rejouer l'intro";
+  replay.hidden = true;
+  $("footer").append(replay);
+}
+const launch = document.documentElement.classList.contains("launch-ready");
+let current, generation = 0;
+
+// Load route-specific CSS without styling the outgoing view.
+function stylesheet(name) {
+  const href = styles[name];
+  if (!href) return;
+  if (!sheets.has(name)) {
+    let link = $('link[href="' + href + '"]');
+    if (link) sheets.set(name, Promise.resolve(link));
+    else {
+      link = document.createElement("link");
+      link.rel = "stylesheet";
+      link.media = "print";
+      link.href = href;
+      sheets.set(name, new Promise((resolve, reject) => {
+        link.onload = () => resolve(link);
+        link.onerror = () => {
+          link.remove();
+          sheets.delete(name);
+          reject(new Error("Cannot load " + href));
+        };
+      }));
+      document.head.append(link);
+    }
+  }
+  return sheets.get(name);
+}
+
+async function prepare(name, firstLoad) {
+  const [data, mod, extra, animation, sheet] = await Promise.all([
+    loadDataset("games"),
+    import("./pages/" + name + ".js"),
+    name === "index" ? loadDataset("coverage") :
+      name === "regions" ? loadDataset("world") : null,
+    name === "index" ? import("./animations/rocket-intro.js") : import("./entrances.js"),
+    stylesheet(name),
+  ]);
+  return {
+    page: name, root: document.createElement("main"), sheet,
+    state: {}, defaults: {}, actions: { pending: new Map() },
+    initialize: () => initialize(data, mod, extra, animation, firstLoad && launch),
+  };
+}
+
+function deactivate(view) {
+  hide();
+  clearTimeout(resizeTimer);
+  resize.disconnect();
+  view.root.dispatchEvent(new Event("deactivate"));
+  view.actions.deactivate?.();
+  if (view.sheet) view.sheet.media = "print";
+}
+
+function checkWidth() {
+  const width = current.root.clientWidth;
+  if (width && current.width !== width) {
+    current.width = width;
+    actions.draw?.();
+  }
+}
+let resizeTimer;
+const resize = new ResizeObserver(() => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(checkWidth, 140);
 });
+
+function activate(view) {
+  bindView(view);
+  if (view.sheet) view.sheet.media = "all";
+  $("main").replaceWith(view.root);
+  if (view.initialize) {
+    view.initialize();
+    delete view.initialize;
+    view.width = view.root.clientWidth;
+    views.set(page, view);
+  } else {
+    actions.activate?.();
+    for (const apply of actions.pending.values()) apply();
+    actions.pending.clear();
+  }
+  current = view;
+  checkWidth();
+  resize.observe(view.root);
+  replay.hidden = page !== "index";
+  document.title = "GameScope · " + (page === "index"
+    ? "Analyse interactive de l’industrie mondiale du jeu vidéo"
+    : names[pages.indexOf(page)]);
+  for (const a of document.querySelectorAll("nav a")) {
+    if (a.getAttribute("href") === page + ".html") a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
+  }
+}
+
+history.scrollRestoration = "manual";
+let entry = history.state?.entry ?? 0;
+history.replaceState({ entry }, "");
+const positions = new Map();
+
+async function navigate(name, url, mode) {
+  const ticket = ++generation;
+  const previous = current;
+  let view;
+  try {
+    // Leave the current view attached while modules, data and styles load.
+    // Mount and measure synchronously so no intermediate state can paint.
+    view = views.get(name) ?? await prepare(name, mode === "initial");
+    if (ticket !== generation) return;
+    $("#route-error")?.remove();
+    positions.set(entry, scrollY);
+    if (previous !== view) {
+      if (previous) deactivate(previous);
+      document.documentElement.classList.remove("launch-ready");
+      activate(view);
+    }
+    if (mode === "push" && url.href !== location.href) {
+      history.pushState({ entry: ++entry }, "", url);
+    } else if (mode === "pop") entry = history.state?.entry ?? 0;
+    if (mode !== "initial") {
+      window.scrollTo({ top: mode === "pop" ? positions.get(entry) ?? 0 : 0, behavior: "instant" });
+      if (previous !== view && motion()) {
+        view.root.animate([{ opacity: 0.84 }, { opacity: 1 }], { duration: 190, easing: "ease-out" });
+      }
+    }
+  } catch (error) {
+    if (ticket !== generation) return;
+    console.error(error);
+    document.documentElement.classList.remove("launch-ready");
+    if (previous && $("main") !== previous.root) {
+      if (view) deactivate(view);
+      activate(previous);
+    }
+    $("#route-error")?.remove();
+    const alert = document.createElement("p");
+    alert.id = "route-error";
+    alert.role = "alert";
+    alert.textContent = "Impossible de charger les données. Vérifiez le serveur local et les fichiers du projet.";
+    if (previous) $("main").prepend(alert);
+    else $("main").replaceChildren(alert);
+  }
+}
+
+function route(url) {
+  if (url.origin !== location.origin) return;
+  return pages.find((name) => url.pathname === new URL(name + ".html", location.href).pathname ||
+    (name === "index" && url.pathname === new URL(".", location.href).pathname));
+}
+document.addEventListener("click", (event) => {
+  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey ||
+      event.shiftKey || event.altKey) return;
+  const link = event.target.closest("a[href]");
+  if (!link || link.hasAttribute("download") || (link.target && link.target !== "_self")) return;
+  const url = new URL(link.href);
+  const name = route(url);
+  if (!name || url.hash) return;
+  event.preventDefault();
+  $("nav").classList.remove("open");
+  $("#menu").setAttribute("aria-expanded", "false");
+  navigate(name, url, "push");
+});
+window.addEventListener("popstate", () => {
+  const url = new URL(location.href);
+  const name = route(url);
+  if (name) navigate(name, url, "pop");
+});
+navigate(page, new URL(location.href), "initial");

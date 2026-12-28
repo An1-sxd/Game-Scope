@@ -1,5 +1,4 @@
 import { drawHero } from "./hero.js";
-import { loadDataset } from "../datasets.js";
 import {
   $,
   kpis,
@@ -9,11 +8,7 @@ import {
   fmt,
   palette,
 } from "../ui.js";
-export async function home(data) {
-  const [coverage, intro] = await Promise.all([
-    loadDataset("coverage"),
-    import("../animations/rocket-intro.js").catch(() => null),
-  ]);
+export function home(data, coverage, intro, launch) {
   const years = unique(data, "year"),
     first = years[0],
     last = years.at(-1);
@@ -242,8 +237,6 @@ export async function home(data) {
       d3.selectAll("#kpis strong").each(function () { this.now = 0; });
     } else kpis(metrics);
   }
-  const launch = document.documentElement.classList.contains("launch-ready");
-  document.documentElement.classList.remove("launch-ready");
   if (intro?.setup(ship.node(), holdHome, launch)) return;
   holdHome(false);
 }
