@@ -1,4 +1,5 @@
 import { space } from "./space.js";
+import { revealHeading } from "../heading.js";
 
 const duration = 5;
 const clamp = (x) => Math.max(0, Math.min(1, x));
@@ -89,7 +90,6 @@ function reveal(stage, tracks) {
     ["header", 3590],
     [".brand", 3660],
     [".hero .eyebrow", 3720],
-    [".hero h1", 3780],
     [".hero p", 3890],
     [".hero .cta", 3960],
     [".hero-lines .tick", 4020],
@@ -127,6 +127,7 @@ export function setup(rocket, holdHome, first) {
       options = { signal: listeners.signal };
     const tracks = [];
     let frame,
+      heading,
       observer,
       previous,
       elapsed = 0,
@@ -144,6 +145,7 @@ export function setup(rocket, holdHome, first) {
       cancelAnimationFrame(frame);
       listeners.abort();
       observer?.disconnect();
+      heading?.finish();
       for (const { a } of tracks) a.cancel();
       rocket.removeAttribute("transform");
       flame.removeAttribute("transform");
@@ -206,6 +208,7 @@ export function setup(rocket, holdHome, first) {
       svg.node().append(rocket);
       svg.attr("visibility", "hidden");
       reveal(stage, tracks);
+      heading = revealHeading(document.querySelector(".hero h1"), true);
       dock.getAnimations().forEach((animation) => animation.cancel());
       function measure() {
         const r = stage.getBoundingClientRect();
@@ -285,6 +288,7 @@ export function setup(rocket, holdHome, first) {
           flame.style.filter = boost
             ? "brightness(" + (1 + 0.45 * boost) + ")"
             : "";
+          heading?.seek(elapsed * 1000 - 3780);
           for (const { a, start, ms } of tracks) {
             const time = elapsed * 1000 - start;
             if (time >= 0 && a.currentTime < ms)

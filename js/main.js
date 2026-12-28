@@ -1,4 +1,5 @@
 import { loadDataset } from "./datasets.js";
+import { revealHeading } from "./heading.js";
 import {
   $,
   page,
@@ -199,6 +200,8 @@ function activate(view) {
   checkWidth();
   resize.observe(view.root);
   replay.hidden = page !== "index";
+  if (!document.documentElement.classList.contains("launching"))
+    revealHeading(view.root.querySelector("h1"));
   document.title = "GameScope · " + (page === "index"
     ? "Analyse interactive de l’industrie mondiale du jeu vidéo"
     : names[pages.indexOf(page)]);

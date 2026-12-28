@@ -190,6 +190,32 @@ h1 {
   max-width: 1030px;
   margin: 14px 0;
 }
+h1.revealing {
+  position: relative;
+  -webkit-text-fill-color: transparent;
+}
+.hero h1.revealing span {
+  background: none;
+}
+.heading-mask {
+  position: absolute;
+  inset-inline: 0;
+  /* Allow ink beyond the line box without changing the heading's metrics. */
+  clip-path: inset(-0.08em -0.15em);
+  pointer-events: none;
+  user-select: none;
+}
+.heading-mask,
+.heading-mask b {
+  font: inherit;
+  letter-spacing: inherit;
+  display: block;
+  white-space: pre;
+  -webkit-text-fill-color: currentColor;
+}
+.heading-mask b::before {
+  content: attr(data-line);
+}
 h2 {
   font-size: clamp(23px, 2vw, 31px);
 }
@@ -242,7 +268,8 @@ body[data-page="index"] main {
   letter-spacing: -0.065em;
   margin: 22px 0;
 }
-.hero h1 span {
+.hero h1 span,
+.hero .heading-mask .gradient::before {
   color: var(--accent);
   background: linear-gradient(97deg, #aa80ff 12%, #788dff 55%, #30d7df);
   background-clip: text;
