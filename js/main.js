@@ -32,8 +32,11 @@ $("#menu").onclick = (e) =>
     $("nav").classList.toggle("open"),
   );
 window.addEventListener("scroll", hide, { passive: true });
-const panel = (name, i) =>
-  `<section class="panel"><div class="row"><h2>${name}</h2><button data-export="${i}">↓ Exporter en SVG</button></div><div class="controls" id="tools${i}"></div><div id="legend${i}" class="legend"></div><div class="plot" id="plot${i}"><svg></svg></div><p id="note${i}"></p></section>`;
+const panel = (name, i, description) => {
+  const legend = page !== "publishers" || i !== 2;
+  const note = !(page === "platforms" && i === 1) && !(page === "regions" && i === 2);
+  return `<section class="panel"><div class="row"><h2>${name}</h2><button data-export="${i}">↓ Exporter en SVG</button></div><div class="controls" id="tools${i}"></div>${legend ? `<div id="legend${i}" class="legend"></div>` : ""}<div class="plot" id="plot${i}"><svg><desc>${description}</desc></svg></div>${note ? `<p id="note${i}"></p>` : ""}</section>`;
+};
 async function start() {
   const [data, mod, entrances] = await Promise.all([
     d3.json("data/processed/games.json"),
@@ -44,7 +47,7 @@ async function start() {
   else {
     let [question, intro, a, b, read] = mod.copy;
     $("main").innerHTML =
-      `<div class="eyebrow">Analyse 0${index} / 04 · ${names[index]}</div><h1>${question.replace(" ?", "&nbsp;?")}</h1><p>${intro}</p><div class="controls" id="filters"><button id="reset">↺ Réinitialiser</button></div><small id="scope"></small><div id="kpis"></div><p id="empty" role="status"></p><div id="results">${panel(a, 1)}<details open><summary>Comment lire ce graphique ?</summary><p id="reading">${read}</p></details>${panel(b, 2)}<section class="analysis"><h2>Analyse et interprétation</h2><div id="story"></div></section></div>`;
+      `<div class="eyebrow">Analyse 0${index} / 04 · ${names[index]}</div><h1>${question.replace(" ?", "&nbsp;?")}</h1><p>${intro}</p><div class="controls" id="filters"><button id="reset">↺ Réinitialiser</button></div><small id="scope"></small><div id="kpis"></div><p id="empty" role="status"></p><div id="results">${panel(a, 1, read)}${panel(b, 2, read)}<section class="analysis"><h2>Analyse et interprétation</h2><div id="story"></div></section></div>`;
     document
       .querySelectorAll("[data-export]")
       .forEach((b) => (b.onclick = () => exportSvg("plot" + b.dataset.export)));

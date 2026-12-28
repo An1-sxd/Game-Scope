@@ -561,15 +561,4 @@ function bars(m, cells, selected, choose, remove) {
     .attr("height", (c) => 270 - by(val(c) ?? 0));
   bars.attr("data-value", (c) => label(val(c)));
   interact(bars, info, choose, highlight);
-  $("#note2").textContent =
-    selected
-      .map(
-        (g) =>
-          genre(g) +
-          " — " +
-          keys
-            .map((k) => label(val(chosen.find((c) => c.g === g && c.k === k))))
-            .join(" / "),
-      )
-      .join("  ·  ") + " (Amérique du Nord / PAL / Japon)";
 }

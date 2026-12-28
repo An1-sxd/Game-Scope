@@ -410,10 +410,6 @@ export function createMap(world) {
       .text((c) => (leaders.includes(c) ? "En tête" : ""));
     events(groups, (c) => c, info);
     highlight();
-    const selected = active.cells.find((c) => c.k === f.market);
-    $("#marketInfo").textContent = selected
-      ? info(selected).replaceAll("\n", " · ")
-      : "Choisissez un marché pour afficher son rang et ses ventes. Cliquez sur l’océan pour effacer la sélection.";
   }
   return { draw, highlight, reset, focus };
 }

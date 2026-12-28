@@ -28,13 +28,9 @@ export function setupRace() {
     `<section class="panel" id="geography">
     <div class="row"><h2>Carte des marchés</h2><button id="saveMap">↓ Exporter en SVG</button></div>
     <div id="mapTools" class="controls"></div>
-    <div class="plot" id="world"><svg></svg></div>
-    <p id="marketInfo"></p>
-    <p class="geo-note">La carte présente une représentation géographique indicative des marchés commerciaux. Les ventes sont agrégées par marché et ne correspondent pas aux ventes individuelles de chaque pays.</p>
-    <p>Le Japon est identifié dans la source. Les contours de l’Amérique du Nord (Canada et États-Unis) et des régions PAL (43 pays) sont approximatifs. Les territoires sans attribution restent gris.</p>
+    <div class="plot" id="world"><svg><desc></desc></svg></div>
   </section>`,
   );
-  $("#plot2").closest(".panel").after($("#results details"));
   Object.assign(defaults, {
     activeGenre: "",
     market: "",

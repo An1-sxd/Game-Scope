@@ -356,8 +356,6 @@ export function init(data) {
       },
       (_, e) => go([at(e).name]),
     );
-    $("#legend2").textContent =
-      "Barres violettes jusqu’au seuil · Courbe turquoise du cumul · Point orange pour la sélection · Axe horizontal par rang";
     $("#note2").textContent =
       "Rangs 1 à " +
       fmt(visible.length) +

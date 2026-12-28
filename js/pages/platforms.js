@@ -547,12 +547,6 @@ export function init(data) {
         .tickFormat((v) => v)
         .tickSize(0),
     );
-    $("#note1").textContent =
-      "Frise mondiale · " +
-      min +
-      " – " +
-      max +
-      " · Faites glisser les poignées pour zoomer. Cliquez sur la légende pour masquer une courbe.";
     slider.attr("min", f.from).attr("max", f.to);
     drawYear = (animate) => {
       const a = annual[f.year - f.from],

@@ -164,15 +164,6 @@ progress::-moz-progress-bar {
 #world .outline {
   transition: stroke 0.3s;
 }
-#marketInfo {
-  border-left: 3px solid var(--accent);
-  padding: 6px 12px;
-  background: var(--hover);
-  color: var(--text);
-}
-#geography p {
-  font-size: 13px;
-}
 #mapTools {
   align-items: center;
   gap: 7px;

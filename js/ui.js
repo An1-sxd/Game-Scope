@@ -223,7 +223,6 @@ export function chart(id, h, desc) {
       .attr("viewBox", [0, 0, w, h])
       .attr("role", "group")
       .attr("aria-label", desc);
-  s.selectAll("desc").data([desc]).join("desc").text($("#reading").textContent);
   return { s, w, h };
 }
 export function layer(s, name, transform = "") {
