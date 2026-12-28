@@ -109,7 +109,9 @@ const { chromium } = require("playwright-core"),
         await click("#theme");
         assert.equal(await p.locator("html").getAttribute("data-theme"), "light");
         await p.reload();
-        assert.equal(await p.locator("html").getAttribute("data-theme"), "dark");
+        assert.equal(await p.locator("html").getAttribute("data-theme"), "light");
+        assert.equal(await p.evaluate(() => localStorage.theme), "light");
+        await click("#theme");
         assert.equal(await p.evaluate(() => localStorage.theme), "dark");
         continue;
       }

@@ -6,14 +6,11 @@
     <title>
       GameScope · Analyse interactive de l’industrie mondiale du jeu vidéo
     </title>
+    <script src="js/theme.js"></script>
     <link rel="icon" href="logo.svg" />
     <link rel="stylesheet" href="css/main.css" />
     <link rel="stylesheet" href="css/rocket-intro.css" />
     <script>
-      document.documentElement.dataset.theme = "dark";
-      try {
-        localStorage.setItem("theme", "dark");
-      } catch {}
       try {
         sessionStorage.removeItem("gamescope-intro-played");
       } catch {}
