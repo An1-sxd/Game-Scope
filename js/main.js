@@ -12,7 +12,6 @@ import {
   bindView,
   exportSvg,
   hide,
-  motion,
   fmt,
 } from "./ui.js";
 const pages = ["index", "platforms", "regions", "publishers", "ratings"],
@@ -103,24 +102,6 @@ function initialize(data, mod, extra, animation, first) {
     actions.initialDraw = false;
     entrances?.observeCharts();
   }
-  if (index || !window.IntersectionObserver) return;
-  const observer = new IntersectionObserver((entries) =>
-    entries.forEach(({ target, isIntersecting }) => {
-      if (isIntersecting && target.isConnected) {
-        target.animate(
-          [
-            { opacity: 0.3, transform: "translateY(10px)" },
-            { opacity: 1, transform: "none" },
-          ],
-          { duration: motion(), easing: "ease-out" },
-        );
-        observer.unobserve(target);
-      }
-    }),
-  );
-  document
-    .querySelectorAll("section:not(.hero[data-launch]),.card")
-    .forEach((el) => observer.observe(el));
 }
 
 const views = new Map();
@@ -253,9 +234,6 @@ async function navigate(name, url, mode) {
     } else if (mode === "pop") entry = history.state?.entry ?? 0;
     if (mode !== "initial") {
       window.scrollTo({ top: mode === "pop" ? positions.get(entry) ?? 0 : 0, behavior: "instant" });
-      if (previous !== view && motion()) {
-        view.root.animate([{ opacity: 0.84 }, { opacity: 1 }], { duration: 190, easing: "ease-out" });
-      }
     }
   } catch (error) {
     if (ticket !== generation) return;

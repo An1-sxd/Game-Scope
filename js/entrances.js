@@ -342,26 +342,14 @@ function boxes({ all, track, fade, save }) {
   });
 }
 
-function interfaceEntrance(el) {
-  const index = el.matches("article")
-    ? Array.from(el.parentNode.children).indexOf(el)
-    : 0;
-  el.animate(
-    [
-      { opacity: 0.15, transform: "translateY(6px)" },
-      { opacity: 1, transform: "none" },
-    ],
-    { duration: 370, delay: index * 55, fill: "backwards", easing: "ease-out" },
-  );
-  const strong = el.matches("#kpis article")
-    ? el.querySelector("strong")
-    : null;
-  if (!strong) return;
+function countUp(strong, index) {
   const text = strong.textContent;
   const parts = /^(-?[0-9\u202f ]+(?:,\d+)?)( %| M)?$/.exec(text);
   if (!parts || d3.active(strong)) return;
   const value = Number(parts[1].replace(/\s/g, "").replace(",", "."));
   const places = parts[1].split(",")[1]?.length || 0;
+  // Set the starting value before first paint, including staggered counters.
+  strong.textContent = "0" + (parts[2] || "");
   d3.select(strong)
     .transition(name)
     .delay(index * 55)
@@ -449,14 +437,10 @@ export function observeCharts() {
   try {
     observer = new IntersectionObserver(
       (entries) => {
-        if (!root.isConnected) return;
+        if (!root.isConnected || events.signal.aborted) return;
         for (const { target, isIntersecting, intersectionRatio } of entries) {
           if (!isIntersecting || intersectionRatio < 0.2) continue;
-          if (target.classList.contains("plot")) play(target);
-          else {
-            observer.unobserve(target);
-            if (target.animate) interfaceEntrance(target);
-          }
+          play(target);
         }
       },
       { threshold: 0.2 },
@@ -469,11 +453,7 @@ export function observeCharts() {
       host.dataset.entrance = "waiting";
       if (legend) legend.style.opacity = "0";
     });
-    root
-      .querySelectorAll(
-        ".eyebrow,h1,h1+p,#filters,.panel h2,.panel .controls,#kpis article,.analysis",
-      )
-      .forEach((el) => observer.observe(el));
+    root.querySelectorAll("#kpis article strong").forEach(countUp);
     actions.finishEntrance = (id) => finish($("#" + id));
     actions.beforeDraw = () => {
       interrupt();
@@ -507,7 +487,10 @@ export function observeCharts() {
     }
     for (const event of ["pointerdown", "focusin", "keydown", "click", "input"])
       root.addEventListener(event, interact, options);
-    root.addEventListener("deactivate", interrupt, options);
+    root.addEventListener("deactivate", () => {
+      observer.takeRecords();
+      interrupt();
+    }, options);
     root.addEventListener(
       "pointermove",
       (e) => {

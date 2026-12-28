@@ -228,6 +228,8 @@ export function drawHero(svg, keys, rows) {
     cancelAnimationFrame(frame);
     pulse.pause();
     visible = false;
+    // The post-launch reveal belongs to the intro, not subsequent reattachments.
+    svg.node().closest(".hero").removeAttribute("data-launch");
   };
   actions.activate = sync;
   new IntersectionObserver(([entry]) => {
