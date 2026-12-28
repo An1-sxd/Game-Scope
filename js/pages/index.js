@@ -1,4 +1,5 @@
 import { drawHero } from "./hero.js";
+import { loadDataset } from "../datasets.js";
 import {
   $,
   kpis,
@@ -10,7 +11,7 @@ import {
 } from "../ui.js";
 export async function home(data) {
   const [coverage, intro] = await Promise.all([
-    d3.json("data/processed/coverage.json"),
+    loadDataset("coverage"),
     import("../animations/rocket-intro.js").catch(() => null),
   ]);
   const years = unique(data, "year"),

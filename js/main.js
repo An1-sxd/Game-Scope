@@ -1,3 +1,4 @@
+import { loadDataset } from "./datasets.js";
 import {
   $,
   page,
@@ -32,7 +33,7 @@ const panel = (name, i, description) => {
 };
 async function start() {
   const [data, mod, entrances] = await Promise.all([
-    d3.json("data/processed/games.json"),
+    loadDataset("games"),
     import("./pages/" + page + ".js"),
     index ? import("./entrances.js").catch(() => null) : null,
   ]);
