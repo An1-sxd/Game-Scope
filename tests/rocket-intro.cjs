@@ -47,11 +47,22 @@ const sizes = [
       assert.equal(await p.locator(".rocket").getAttribute("transform"), null);
       assert.equal(await p.locator(".exhaust").getAttribute("transform"), null);
     }
+    async function normalVisit() {
+      await p.waitForSelector(".art .rocket");
+      await landed();
+      assert.equal(await p.locator(".launch-ready").count(), 0);
+      assert.equal(await p.evaluate(() => typeof window.advance), "undefined");
+    }
     await p.goto(url);
+    await normalVisit();
+    await p.waitForFunction(() => +document.querySelector(".hero-lines tspan").textContent > 1994);
+    await p.reload();
     await start();
     await p.evaluate(() => (window.ship = document.querySelector(".rocket")));
     for (const [width, height] of sizes) {
       if (width !== 1920) {
+        await p.locator("#replay-intro").scrollIntoViewIfNeeded();
+        await p.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
         await p.click("#replay-intro");
         await start();
       }
@@ -93,6 +104,7 @@ const sizes = [
       ),
       "18832",
     );
+    await p.locator(".art svg").scrollIntoViewIfNeeded();
     const year = p.locator(".hero-lines tspan").first();
     await p.waitForFunction(() => +document.querySelector(".hero-lines tspan").textContent > 1994);
     const chart = p.locator(".art svg");
@@ -122,9 +134,20 @@ const sizes = [
     await p.waitForSelector(".series");
     assert.equal(await p.locator("#launch").count(), 0);
     await p.click(".brand");
-    await start();
-    await step(5001);
-    await landed();
+    await normalVisit();
+    await p.setViewportSize({ width: 1366, height: 768 });
+    await p.click(".hero .cta");
+    await p.waitForSelector(".series");
+    await p.click('nav a[href="index.html"]');
+    await normalVisit();
+    await p.goBack();
+    await p.waitForSelector(".series");
+    await p.goForward();
+    await normalVisit();
+    await p.click(".hero .cta");
+    await p.waitForSelector(".series");
+    await p.goBack();
+    await normalVisit();
     await p.emulateMedia({ reducedMotion: "reduce" });
     await p.reload();
     await p.waitForSelector(".art .rocket");
@@ -142,7 +165,7 @@ const sizes = [
     await landed();
     assert.deepEqual(errors, []);
     console.log(
-      "Replay, skip, navigation, storage, counters, chart, reduced motion OK",
+      "Replay, skip, navigation, history, counters, chart, reduced motion OK",
     );
   } finally {
     await browser.close();

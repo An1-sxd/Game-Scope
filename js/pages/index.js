@@ -7,7 +7,6 @@ import {
   rank,
   fmt,
   palette,
-  motion,
 } from "../ui.js";
 export async function home(data) {
   const [coverage, intro] = await Promise.all([
@@ -246,12 +245,4 @@ export async function home(data) {
   document.documentElement.classList.remove("launch-ready");
   if (intro?.setup(ship.node(), holdHome, launch)) return;
   holdHome(false);
-  if (motion())
-    dock.node().animate(
-      [
-        { translate: "-32px 12px", opacity: 0 },
-        { translate: "0px 0px", opacity: 1 },
-      ],
-      { duration: 1000, easing: "ease-out" },
-    );
 }

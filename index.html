@@ -11,11 +11,15 @@
     <link rel="stylesheet" href="css/main.css" />
     <link rel="stylesheet" href="css/rocket-intro.css" />
     <script>
-      try {
-        sessionStorage.removeItem("gamescope-intro-played");
-      } catch {}
-      if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+      const navigationEntry = performance.getEntriesByType?.("navigation")?.[0];
+      if (navigationEntry?.type === "reload" &&
+          !matchMedia("(prefers-reduced-motion: reduce)").matches) {
         document.documentElement.classList.add("launch-ready");
+        // A cached page can be restored before the homepage data has loaded.
+        window.addEventListener("pagehide", () => {
+          document.documentElement.classList.remove("launch-ready");
+        }, { once: true });
+      }
     </script>
     <script src="vendor/d3.v7.min.js" defer></script>
     <script type="module" src="js/main.js"></script>
