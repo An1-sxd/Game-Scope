@@ -15,18 +15,20 @@ import { labels, markets, marketOf } from "./region-mapping.js";
 // Un repère fixe pour que les gestes et les exports restent indépendants de la largeur CSS.
 export function createMap(world) {
   const w = 540,
-    h = 538,
-    top = 74,
-    bottom = 346;
+    h = 722,
+    top = 78,
+    bottom = 472;
   const { s } = chart("world", h, "Carte des marchés");
   s.attr("viewBox", [0, 0, w, h]);
-  const projection = d3.geoNaturalEarth1().fitExtent(
-    [
-      [7, top + 6],
-      [w - 7, bottom - 6],
-    ],
-    { type: "Sphere" },
-  );
+  // Mercator : limites de latitude proches de 84,4° N et 66,8° S.
+  const projection = d3
+    .geoMercator()
+    .scale((w - 10) / (2 * Math.PI))
+    .translate([w / 2, top + 257])
+    .clipExtent([
+      [5, top + 3],
+      [w - 5, bottom - 3],
+    ]);
   const path = d3.geoPath(projection);
   const defs = s.append("defs");
   defs
@@ -37,13 +39,31 @@ export function createMap(world) {
     .attr("height", bottom - top)
     .attr("y", top);
   const ramp = defs.append("linearGradient").attr("id", "marketGradient");
+  const light = defs
+    .append("radialGradient")
+    .attr("id", "oceanLight")
+    .attr("cx", "49%")
+    .attr("cy", "42%")
+    .attr("r", "72%");
+  for (const [offset, color, opacity] of [
+    [0, "#48dce7", 0.075],
+    [0.72, "#886bfa", 0.055],
+    [1, "#987eff", 0.14],
+  ]) {
+    light
+      .append("stop")
+      .attr("offset", offset)
+      .attr("stop-color", color)
+      .attr("stop-opacity", opacity);
+  }
   const title = s
     .append("text")
     .attr("class", "ink map-title")
     .attr("x", 8)
     .attr("y", 28);
   const subtitle = s.append("text").attr("x", 8).attr("y", 55);
-  const viewport = s.append("g").attr("clip-path", "url(#worldClip)");
+  const mapLayer = s.append("g");
+  const viewport = mapLayer.append("g").attr("clip-path", "url(#worldClip)");
   const ocean = viewport
     .append("rect")
     .attr("class", "ocean")
@@ -55,13 +75,16 @@ export function createMap(world) {
   scene
     .append("path")
     .attr("d", path({ type: "Sphere" }))
-    .attr("fill", "var(--hover)")
+    .attr("fill", "url(#oceanLight)")
+    .attr("stroke", "var(--line)")
     .attr("pointer-events", "none");
   scene
     .append("path")
-    .attr("d", path(d3.geoGraticule().step([30, 30])()))
+    .attr("d", path(d3.geoGraticule().step([20, 20])()))
     .attr("fill", "none")
-    .attr("stroke", "var(--line)")
+    .attr("stroke", "var(--muted)")
+    .attr("stroke-opacity", 0.14)
+    .attr("stroke-width", 0.7)
     .attr("pointer-events", "none");
   const region = (d) => marketOf.get(alpha3(d));
   const countries = scene
@@ -92,11 +115,23 @@ export function createMap(world) {
     .attr("pointer-events", "none");
   const badges = viewport.append("g").attr("class", "map-badges");
   const anchors = { na: [-108, 51], pal: [15, 48], jp: [138, 37] };
+  const offsets = { na: [-19, -92], pal: [0, -99], jp: [-16, -88] };
   function place(transform) {
     badges.attr("display", transform.k > 1.12 ? "none" : null);
-    badges.selectAll(".map-badge").attr("transform", (c) => {
+    badges.selectAll(".map-badge").each(function (c) {
       const [x, y] = transform.apply(projection(anchors[c.k]));
-      return "translate(" + x + "," + y + ")";
+      const [dx, dy] = offsets[c.k];
+      // Garder une place pour les deux autres étiquettes pendant le panoramique.
+      const edge = c.k === "pal" ? 230 : 79;
+      const left = Math.max(edge, Math.min(w - edge, x + dx));
+      const base = Math.max(top + 58, y + dy);
+      const pin = d3
+        .select(this)
+        .attr("transform", "translate(" + left + "," + base + ")");
+      pin
+        .select("line")
+        .attr("x2", x - left)
+        .attr("y2", y - base - 10);
     });
   }
   const zoom = d3
@@ -170,26 +205,21 @@ export function createMap(world) {
   );
   button("#mapTools", "Vue mondiale", reset);
   $("#saveMap").onclick = () => exportSvg("world");
-  const scale = s
-    .append("g")
-    .attr("class", "map-scale")
-    .attr("transform", "translate(9,470)");
+  const scale = s.append("g").attr("class", "map-scale");
   scale
     .append("rect")
     .attr("width", 522)
-    .attr("height", 10)
+    .attr("height", 14)
     .attr("rx", 4)
     .attr("fill", "url(#marketGradient)");
-  scale
+  const neutralKey = scale
     .append("rect")
     .attr("width", 13)
     .attr("height", 13)
-    .attr("y", 49)
     .attr("fill", "var(--neutral)");
-  scale
+  const neutralLabel = scale
     .append("text")
     .attr("x", 21)
-    .attr("y", 61)
     .text("Gris · hors périmètre     — valeur indisponible");
   const tiles = s.append("g").attr("class", "markets");
   let model;
@@ -301,13 +331,27 @@ export function createMap(world) {
       .join("stop")
       .attr("offset", (i) => i / 20)
       .attr("stop-color", (i) => color((high * i) / 20));
+    const width = $("#world").clientWidth;
+    const compact = width < 410;
+    // Sur deux colonnes étroites, répartir la hauteur libre sans étirer la carte.
+    const extra =
+      width && matchMedia("(min-width: 941px)").matches
+        ? Math.max(0, Math.min(240, (720 * w) / width - h))
+        : 0;
+    s.attr("viewBox", [0, 0, w, h + extra]);
+    mapLayer.attr("transform", "translate(0," + extra * 0.2 + ")");
+    tiles.attr("transform", "translate(0," + extra * 0.41 + ")");
+    scale.attr("transform", "translate(9," + (632 + extra * 0.87) + ")");
+    neutralLabel.attr("y", 72 + extra * 0.11);
+    neutralKey.attr("y", 60 + extra * 0.11);
     scale
       .selectAll(".tick-label")
       .data([0, 0.25, 0.5, 0.75, 1])
       .join("text")
       .attr("class", "tick-label")
       .attr("x", (t) => 522 * t)
-      .attr("y", 32)
+      .attr("dx", (t) => (f.unit === "volume" && t === 0.75 ? -16 : 0))
+      .attr("y", 40 + extra * 0.046)
       .attr("text-anchor", (t) =>
         t === 0 ? "start" : t === 1 ? "end" : "middle",
       )
@@ -324,13 +368,13 @@ export function createMap(world) {
           .attr("class", "map-badge")
           .attr("role", "button");
         g.append("line")
-          .attr("y1", -11)
-          .attr("y2", -25)
+          .attr("y1", -22)
+          .attr("stroke-opacity", 0.65)
+          .attr("stroke-dasharray", "3 3")
+          .attr("pointer-events", "none")
           .attr("stroke", "var(--text)");
         g.append("rect")
-          .attr("x", -58)
           .attr("y", -50)
-          .attr("width", 116)
           .attr("height", 28)
           .attr("rx", 7)
           .attr("fill", "var(--panel)")
@@ -344,11 +388,12 @@ export function createMap(world) {
       .attr("aria-label", info);
     pins
       .select("rect")
+      .attr("x", compact ? -51 : -71)
+      .attr("width", compact ? 102 : 142)
       .interrupt()
       .transition()
       .duration(duration)
       .attr("stroke", m.fill);
-    const compact = $("#world").clientWidth < 410;
     pins
       .select("text")
       .style("font-size", compact ? "17px" : "13px")
@@ -367,7 +412,6 @@ export function createMap(world) {
         g.append("rect")
           .attr("class", "outline")
           .attr("width", 168)
-          .attr("height", 90)
           .attr("rx", 8)
           .attr("fill", "var(--panel)")
           .attr("stroke-width", 2);
@@ -378,22 +422,20 @@ export function createMap(world) {
           .attr("width", 158)
           .attr("height", 9)
           .attr("rx", 4);
-        g.append("text")
-          .attr("class", "market-name")
-          .attr("x", 84)
-          .attr("y", 36);
-        g.append("text")
-          .attr("class", "ink amount")
-          .attr("x", 84)
-          .attr("y", 62);
-        g.append("text").attr("class", "winner").attr("x", 84).attr("y", 82);
+        g.append("text").attr("class", "market-name").attr("x", 84);
+        g.append("text").attr("class", "ink amount").attr("x", 84);
+        g.append("text").attr("class", "winner").attr("x", 84);
         return g;
       })
-      .attr("transform", (_, i) => "translate(" + (9 + 177 * i) + ",360)")
+      .attr("transform", (_, i) => "translate(" + (9 + 177 * i) + ",492)")
       .attr("text-anchor", "middle")
       .attr("aria-label", info)
       .attr("aria-pressed", (c) => c.k === f.market)
       .attr("data-market", (c) => c.k);
+    groups.select(".outline").attr("height", 112 + extra * 0.23);
+    groups.select(".market-name").attr("y", 41 + extra * 0.06);
+    groups.select(".amount").attr("y", 76 + extra * 0.14);
+    groups.select(".winner").attr("y", 100 + extra * 0.2);
     groups
       .select(".swatch")
       .interrupt()

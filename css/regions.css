@@ -114,6 +114,14 @@ progress::-moz-progress-bar {
 #kpis .focused strong {
   color: var(--accent);
 }
+#geography {
+  display: flex;
+  flex-direction: column;
+}
+#geography #world {
+  width: 100%;
+  margin: auto;
+}
 #world {
   --neutral: #59657b;
 }
@@ -143,8 +151,13 @@ progress::-moz-progress-bar {
 }
 #world .amount {
   font:
-    700 23px Space,
+    700 28px Space,
     sans-serif;
+}
+#world .tick-label {
+  font-size: 18px;
+  fill: var(--text);
+  font-variant-numeric: tabular-nums;
 }
 #world .market,
 #world .country[data-market] {
@@ -202,7 +215,6 @@ progress::-moz-progress-bar {
   }
   #world {
     max-width: 620px;
-    margin: auto;
   }
 }
 @media (max-width: 540px) {
