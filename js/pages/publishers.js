@@ -2,6 +2,7 @@ import {
   $,
   state as f,
   defaults,
+  actions,
   update,
   control,
   range,
@@ -31,7 +32,22 @@ export const copy = [
   "CR5 et CR10 additionnent les parts des cinq et dix premières entreprises. Le HHI additionne les carrés de toutes les parts en pourcentage. Les fiches sans identité dans le rôle principal sont exclues. Le détail conserve les partenaires inconnus. Les indicateurs et le cumul portent toujours sur le classement entier filtré.",
   "Une collaboration sur un jeu ne prouve aucun lien de propriété. Ces indices décrivent le fichier et ne permettent pas de conclure à un monopole.",
 ];
-export function init(data) {
+function byDecade(data, role) {
+  return d3
+    .groups(data, (r) => Math.floor(r.year / 10) * 10)
+    .sort((a, b) => a[0] - b[0])
+    .map(([year, d]) => year + " · " + pct(concentration(d, role).cr5));
+}
+
+export function warmup(data, cache) {
+  return [
+    () => (cache.publisher = concentration(data, "publisher")),
+    () => (cache.developer = concentration(data, "developer")),
+    () => (cache.periods = byDecade(data, "publisher")),
+  ];
+}
+
+export function init(source, cache) {
   control(
     "role",
     "Analyser par",
@@ -43,7 +59,7 @@ export function init(data) {
     "#filters",
     (role) => update({ role, path: [], company: "" }),
   );
-  control(
+  const search = control(
     "company",
     "Rechercher une entreprise",
     "search",
@@ -81,7 +97,11 @@ export function init(data) {
       other = pub ? "developer" : "publisher",
       keys = [f.role, other, "title", "platform"],
       names = pub ? "éditeurs" : "studios";
-    let { companies, total, cr5, cr10, hhi } = concentration(data, f.role);
+    const summary = (key) =>
+      data === source
+        ? (cache[key] ??= concentration(data, key))
+        : concentration(data, key);
+    let { companies, total, cr5, cr10, hhi } = summary(f.role);
     if (!total) return false;
     let positive = companies.filter((c) => c.value > 0),
       leader = positive[0],
@@ -94,11 +114,15 @@ export function init(data) {
       ["CR10", pct(cr10)],
       ["Indice HHI", hhi],
     ]);
-    d3.select("#firms")
-      .selectAll("option")
-      .data(positive)
-      .join("option")
-      .attr("value", (c) => c.name);
+    function suggestions() {
+      d3.select("#firms")
+        .selectAll("option")
+        .data(positive)
+        .join("option")
+        .attr("value", (c) => c.name);
+    }
+    search.on("focus.suggestions", suggestions);
+    if (search.node() === document.activeElement) suggestions();
     let match =
       positive.find((c) => c.name === f.company) ||
       positive.find((c) =>
@@ -140,79 +164,7 @@ export function init(data) {
         (r) => r[key] || "Non renseigné",
       )
       .map(([name, value]) => ({ name, value }));
-    let root = d3
-      .hierarchy({ children: nodes })
-      .sum((d) => d.value)
-      .sort((a, b) => b.value - a.value);
-    let tiles = d3
-      .treemap()
-      .size([w, 450])
-      .paddingInner(1.5)(root)
-      .leaves()
-      .filter((n) => n.x1 - n.x0 > 1 && n.y1 - n.y0 > 1);
-    const origin = s
-      .selectAll(".tile")
-      .data()
-      .find((t) => t.data.name === path.at(-1));
-    let groups = s
-      .selectAll(".tile")
-      .data(tiles, (t) => t.data.name)
-      .join(
-        (e) => {
-          let g = e
-            .append("g")
-            .attr("class", "tile")
-            .attr("opacity", 0)
-            .attr(
-              "transform",
-              "translate(" +
-                (origin ? (origin.x0 + origin.x1) / 2 : w / 2) +
-                "," +
-                (origin ? (origin.y0 + origin.y1) / 2 : 225) +
-                ")",
-            );
-          g.append("rect").attr("rx", 2);
-          g.append("text").attr("x", 7).attr("y", 19);
-          g.append("text").attr("class", "value").attr("x", 7).attr("y", 37);
-          return g;
-        },
-        (u) => u,
-        (e) =>
-          e
-            .transition()
-            .duration(motion() / 2)
-            .attr("opacity", 0)
-            .remove(),
-      );
-    groups
-      .interrupt()
-      .transition()
-      .duration(motion())
-      .attr("opacity", 1)
-      .attr("transform", (n) => "translate(" + n.x0 + "," + n.y0 + ")");
-    groups
-      .select("rect")
-      .attr("fill", (n) => colors(n.data.name))
-      .transition()
-      .duration(motion())
-      .attr("width", (n) => n.x1 - n.x0)
-      .attr("height", (n) => n.y1 - n.y0);
-    groups
-      .selectAll("text")
-      .style("fill", "#0a0d22")
-      .style("font-weight", "650")
-      .style("pointer-events", "none");
-    groups.select("text").text((n) => {
-      let l = Math.floor((n.x1 - n.x0 - 15) / 9);
-      return n.y1 - n.y0 < 24 || l < 3
-        ? ""
-        : n.data.name.length > l
-          ? n.data.name.slice(0, l - 1) + "…"
-          : n.data.name;
-    });
-    groups
-      .select(".value")
-      .text((n) => (n.y1 - n.y0 > 43 && n.x1 - n.x0 > 85 ? M(n.value) : ""));
+    let groups = d3.selectAll([]);
     function light(name) {
       groups
         .select("rect")
@@ -226,23 +178,98 @@ export function init(data) {
             : "#536286",
       );
     }
-    interact(
-      groups,
-      (n) =>
-        n.data.name +
-        "\n" +
-        M(n.value) +
-        " · " +
-        pct((n.value / branch) * 100) +
-        " du niveau",
-      (n) => {
-        if (path.length < 3) go([...path, n.data.name]);
-        else
-          $("#note1").textContent =
-            path.join(" › ") + " › " + n.data.name + " · " + M(n.value);
-      },
-      (n) => light(n?.data.name),
-    );
+    actions.defer("plot1", () => {
+      let root = d3
+        .hierarchy({ children: nodes })
+        .sum((d) => d.value)
+        .sort((a, b) => b.value - a.value);
+      let tiles = d3
+        .treemap()
+        .size([w, 450])
+        .paddingInner(1.5)(root)
+        .leaves()
+        .filter((n) => n.x1 - n.x0 > 1 && n.y1 - n.y0 > 1);
+      const origin = s
+        .selectAll(".tile")
+        .data()
+        .find((t) => t.data.name === path.at(-1));
+      groups = s
+        .selectAll(".tile")
+        .data(tiles, (t) => t.data.name)
+        .join(
+          (e) => {
+            let g = e
+              .append("g")
+              .attr("class", "tile")
+              .attr("opacity", 0)
+              .attr(
+                "transform",
+                "translate(" +
+                  (origin ? (origin.x0 + origin.x1) / 2 : w / 2) +
+                  "," +
+                  (origin ? (origin.y0 + origin.y1) / 2 : 225) +
+                  ")",
+              );
+            g.append("rect").attr("rx", 2);
+            g.append("text").attr("x", 7).attr("y", 19);
+            g.append("text").attr("class", "value").attr("x", 7).attr("y", 37);
+            return g;
+          },
+          (u) => u,
+          (e) =>
+            e
+              .transition()
+              .duration(motion() / 2)
+              .attr("opacity", 0)
+              .remove(),
+        );
+      groups
+        .interrupt()
+        .transition()
+        .duration(motion())
+        .attr("opacity", 1)
+        .attr("transform", (n) => "translate(" + n.x0 + "," + n.y0 + ")");
+      groups
+        .select("rect")
+        .attr("fill", (n) => colors(n.data.name))
+        .transition()
+        .duration(motion())
+        .attr("width", (n) => n.x1 - n.x0)
+        .attr("height", (n) => n.y1 - n.y0);
+      groups
+        .selectAll("text")
+        .style("fill", "#0a0d22")
+        .style("font-weight", "650")
+        .style("pointer-events", "none");
+      groups.select("text").text((n) => {
+        let l = Math.floor((n.x1 - n.x0 - 15) / 9);
+        return n.y1 - n.y0 < 24 || l < 3
+          ? ""
+          : n.data.name.length > l
+            ? n.data.name.slice(0, l - 1) + "…"
+            : n.data.name;
+      });
+      groups
+        .select(".value")
+        .text((n) => (n.y1 - n.y0 > 43 && n.x1 - n.x0 > 85 ? M(n.value) : ""));
+      interact(
+        groups,
+        (n) =>
+          n.data.name +
+          "\n" +
+          M(n.value) +
+          " · " +
+          pct((n.value / branch) * 100) +
+          " du niveau",
+        (n) => {
+          if (path.length < 3) go([...path, n.data.name]);
+          else
+            $("#note1").textContent =
+              path.join(" › ") + " › " + n.data.name + " · " + M(n.value);
+        },
+        (n) => light(n?.data.name),
+      );
+    });
     $("#note1").textContent =
       (f.company && !match ? "Aucun nom correspondant. " : "") +
       ["Éditeurs", "Studios", "Titres", "Plateformes"][
@@ -259,103 +286,105 @@ export function init(data) {
       visible = f.ranks
         ? positive.slice(0, Math.max(f.ranks, (active?.i ?? 0) + 1))
         : positive;
-    let { s: b } = chart("plot2", 350, copy[3]),
-      x = d3.scaleLinear([0.5, visible.length + 0.5], [55, w - 46]),
-      y = d3.scaleLinear([0, leader.value], [300, 14]).nice(),
-      right = d3.scaleLinear([0, 100], [300, 14]);
-    axes(b, x, y, 300, 55, (v) => (Number.isInteger(v) ? v : ""), M);
-    layer(b, "right", "translate(" + (w - 46) + ",0)").call(
-      d3.axisRight(right).ticks(5).tickFormat(pct),
-    );
-    let bars = b
-      .selectAll(".pareto")
-      .data(visible, (c) => c.name)
-      .join("rect")
-      .attr("class", "pareto");
-    bars
-      .transition()
-      .duration(motion())
-      .attr("x", (c) => x(c.i + 0.5))
-      .attr("width", Math.max(0.35, ((w - 101) / visible.length) * 0.95))
-      .attr("y", (c) => y(c.value))
-      .attr("height", (c) => 300 - y(c.value));
-    light();
-    b.selectAll(".curve")
-      .data([visible])
-      .join("path")
-      .attr("class", "curve")
-      .attr("fill", "none")
-      .attr("stroke", "var(--cyan)")
-      .attr("stroke-width", 2.5)
-      .transition()
-      .duration(motion())
-      .attr(
-        "d",
-        d3
-          .line()
-          .x((c) => x(c.i + 1))
-          .y((c) => right(c.cum)),
+    const { s: b } = chart("plot2", 350, copy[3]);
+    actions.defer("plot2", () => {
+      let x = d3.scaleLinear([0.5, visible.length + 0.5], [55, w - 46]),
+        y = d3.scaleLinear([0, leader.value], [300, 14]).nice(),
+        right = d3.scaleLinear([0, 100], [300, 14]);
+      axes(b, x, y, 300, 55, (v) => (Number.isInteger(v) ? v : ""), M);
+      layer(b, "right", "translate(" + (w - 46) + ",0)").call(
+        d3.axisRight(right).ticks(5).tickFormat(pct),
       );
-    b.selectAll(".threshold")
-      .data([f.threshold])
-      .join("path")
-      .attr("class", "threshold")
-      .attr("stroke", "var(--text)")
-      .attr("stroke-dasharray", "5 5")
-      .attr("d", "M55 " + right(f.threshold) + "H" + (w - 46));
-
-    b.selectAll(".marker")
-      .data(active ? [active] : [])
-      .join("circle")
-      .attr("class", "marker")
-      .attr("cx", (c) => x(c.i + 1))
-      .attr("cy", (c) => right(c.cum))
-      .attr("fill", "#ffb559")
-      .attr("r", 6);
-    let overlay = layer(b, "target")
-      .selectAll("rect")
-      .data([0])
-      .join("rect")
-      .attr("x", 55)
-      .attr("y", 10)
-      .attr("height", 290)
-      .attr("width", w - 101)
-      .attr("fill", "transparent");
-    overlay.raise();
-    layer(b, "target").raise();
-    function at(e) {
-      if (!Number.isFinite(e.clientX)) return visible[0];
-      return visible[
-        Math.max(
-          0,
-          Math.min(
-            visible.length - 1,
-            Math.round(x.invert(d3.pointer(e, b.node())[0])) - 1,
-          ),
-        )
-      ];
-    }
-    overlay
-      .on("pointermove", (e) => light(at(e).name))
-      .on("pointerleave", () => light());
-    interact(
-      overlay,
-      (_, e) => {
-        if (!e) return "Sélectionner le premier rang";
-        let c = at(e);
-        return (
-          c.i +
-          1 +
-          " · " +
-          c.name +
-          "\n" +
-          M(c.value) +
-          " · cumul " +
-          pct(c.cum)
+      let bars = b
+        .selectAll(".pareto")
+        .data(visible, (c) => c.name)
+        .join("rect")
+        .attr("class", "pareto");
+      bars
+        .transition()
+        .duration(motion())
+        .attr("x", (c) => x(c.i + 0.5))
+        .attr("width", Math.max(0.35, ((w - 101) / visible.length) * 0.95))
+        .attr("y", (c) => y(c.value))
+        .attr("height", (c) => 300 - y(c.value));
+      light();
+      b.selectAll(".curve")
+        .data([visible])
+        .join("path")
+        .attr("class", "curve")
+        .attr("fill", "none")
+        .attr("stroke", "var(--cyan)")
+        .attr("stroke-width", 2.5)
+        .transition()
+        .duration(motion())
+        .attr(
+          "d",
+          d3
+            .line()
+            .x((c) => x(c.i + 1))
+            .y((c) => right(c.cum)),
         );
-      },
-      (_, e) => go([at(e).name]),
-    );
+      b.selectAll(".threshold")
+        .data([f.threshold])
+        .join("path")
+        .attr("class", "threshold")
+        .attr("stroke", "var(--text)")
+        .attr("stroke-dasharray", "5 5")
+        .attr("d", "M55 " + right(f.threshold) + "H" + (w - 46));
+
+      b.selectAll(".marker")
+        .data(active ? [active] : [])
+        .join("circle")
+        .attr("class", "marker")
+        .attr("cx", (c) => x(c.i + 1))
+        .attr("cy", (c) => right(c.cum))
+        .attr("fill", "#ffb559")
+        .attr("r", 6);
+      let overlay = layer(b, "target")
+        .selectAll("rect")
+        .data([0])
+        .join("rect")
+        .attr("x", 55)
+        .attr("y", 10)
+        .attr("height", 290)
+        .attr("width", w - 101)
+        .attr("fill", "transparent");
+      overlay.raise();
+      layer(b, "target").raise();
+      function at(e) {
+        if (!Number.isFinite(e.clientX)) return visible[0];
+        return visible[
+          Math.max(
+            0,
+            Math.min(
+              visible.length - 1,
+              Math.round(x.invert(d3.pointer(e, b.node())[0])) - 1,
+            ),
+          )
+        ];
+      }
+      overlay
+        .on("pointermove", (e) => light(at(e).name))
+        .on("pointerleave", () => light());
+      interact(
+        overlay,
+        (_, e) => {
+          if (!e) return "Sélectionner le premier rang";
+          let c = at(e);
+          return (
+            c.i +
+            1 +
+            " · " +
+            c.name +
+            "\n" +
+            M(c.value) +
+            " · cumul " +
+            pct(c.cum)
+          );
+        },
+        (_, e) => go([at(e).name]),
+      );
+    });
     $("#note2").textContent =
       "Rangs 1 à " +
       fmt(visible.length) +
@@ -375,11 +404,11 @@ export function init(data) {
           pct(active.share) +
           ")."
         : "");
-    let second = concentration(data, other);
-    let periods = d3
-      .groups(data, (r) => Math.floor(r.year / 10) * 10)
-      .sort((a, b) => a[0] - b[0])
-      .map(([year, d]) => year + " · " + pct(concentration(d, f.role).cr5));
+    let second = summary(other);
+    const periods =
+      data === source && pub
+        ? (cache.periods ??= byDecade(data, f.role))
+        : byDecade(data, f.role);
     story(
       "Les cinq premiers " +
         names +

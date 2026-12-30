@@ -393,9 +393,13 @@ export function observeCharts() {
     owner.beforeDraw = owner.finishEntrance = null;
   }
   function play(host) {
-    observer.unobserve(host);
     const job = jobs.get(host);
-    if (!job) return;
+    if (!job || job.started) return;
+    if (!owner.ensureChart(host.id, false)) {
+      job.pending = true;
+      return;
+    }
+    observer.unobserve(host);
     if (performance.now() - job.updated < 720) return finish(host);
     job.started = true;
     const { duration, prepare, legend, undo } = job;
@@ -439,7 +443,11 @@ export function observeCharts() {
       (entries) => {
         if (!root.isConnected || events.signal.aborted) return;
         for (const { target, isIntersecting, intersectionRatio } of entries) {
-          if (!isIntersecting || intersectionRatio < 0.2) continue;
+          if (!isIntersecting || intersectionRatio < 0.2) {
+            const job = jobs.get(target);
+            if (job) job.pending = false;
+            continue;
+          }
           play(target);
         }
       },
@@ -454,6 +462,9 @@ export function observeCharts() {
       if (legend) legend.style.opacity = "0";
     });
     root.querySelectorAll("#kpis article strong").forEach(countUp);
+    owner.chartReady = (host) => {
+      if (root.isConnected && jobs.get(host)?.pending) play(host);
+    };
     actions.finishEntrance = (id) => finish($("#" + id));
     actions.beforeDraw = () => {
       interrupt();

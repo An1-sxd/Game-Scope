@@ -115,7 +115,9 @@ async function load(name, config) {
   async function download() {
     log("CACHE MISS", name);
     const { path, version } = config;
-    const data = await d3.json(path + "?v=" + encodeURIComponent(version));
+    const url = new URL("../" + path, import.meta.url);
+    url.searchParams.set("v", version);
+    const data = await d3.json(url);
     if (!config.valid(data)) throw new Error("Invalid dataset: " + path);
     if (db) {
       try {

@@ -1,5 +1,6 @@
 import { loadDataset } from "./datasets.js";
 import { revealHeading } from "./heading.js";
+import { setupCharts } from "./progressive.js";
 import {
   $,
   page,
@@ -25,23 +26,27 @@ $("#menu").onclick = (e) =>
     $("nav").classList.toggle("open"),
   );
 window.addEventListener("scroll", hide, { passive: true });
-const panel = (name, i, description) => {
+const panel = (page, name, i, description) => {
   const legend = page !== "publishers" || i !== 2;
-  const note = !(page === "platforms" && i === 1) && !(page === "regions" && i === 2);
+  const note =
+    !(page === "platforms" && i === 1) && !(page === "regions" && i === 2);
   return `<section class="panel"><div class="row"><h2>${name}</h2><button data-export="${i}">↓ Exporter en SVG</button></div><div class="controls" id="tools${i}"></div>${legend ? `<div id="legend${i}" class="legend"></div>` : ""}<div class="plot" id="plot${i}"><svg><desc>${description}</desc></svg></div>${note ? `<p id="note${i}"></p>` : ""}</section>`;
 };
-function initialize(data, mod, extra, animation, first) {
+function template(page, root, mod) {
+  const index = pages.indexOf(page);
+  let [question, intro, a, b, read] = mod.copy;
+  root.innerHTML = `<div class="eyebrow">Analyse 0${index} / 04 · ${names[index]}</div><h1>${question.replace(" ?", "&nbsp;?")}</h1><p>${intro}</p><div class="controls" id="filters"><button id="reset">↺ Réinitialiser</button></div><small id="scope"></small><div id="kpis"></div><p id="empty" role="status"></p><div id="results">${panel(page, a, 1, read)}${panel(page, b, 2, read)}<section class="analysis"><h2>Analyse et interprétation</h2><div id="story"></div></section></div>`;
+}
+function initialize(data, mod, extra, animation, first, prepared) {
   const index = pages.indexOf(page);
   const entrances = index ? animation : null;
   if (!index) mod.home(data, extra, animation, first);
   else {
-    let [question, intro, a, b, read] = mod.copy;
-    $("main").innerHTML =
-      `<div class="eyebrow">Analyse 0${index} / 04 · ${names[index]}</div><h1>${question.replace(" ?", "&nbsp;?")}</h1><p>${intro}</p><div class="controls" id="filters"><button id="reset">↺ Réinitialiser</button></div><small id="scope"></small><div id="kpis"></div><p id="empty" role="status"></p><div id="results">${panel(a, 1, read)}${panel(b, 2, read)}<section class="analysis"><h2>Analyse et interprétation</h2><div id="story"></div></section></div>`;
+    setupCharts(actions);
     document
       .querySelectorAll("[data-export]")
       .forEach((b) => (b.onclick = () => exportSvg("plot" + b.dataset.export)));
-    const years = unique(data, "year");
+    const years = choices(data, "year");
     for (let [k, l, v] of [
       ["from", "De", years[0]],
       ["to", "À", years.at(-1)],
@@ -63,21 +68,29 @@ function initialize(data, mod, extra, animation, first) {
         l,
         [
           ["", "Tout"],
-          ...unique(data, k).map((v) => [v, k === "genre" ? genre(v) : v]),
+          ...choices(data, k).map((v) => [v, k === "genre" ? genre(v) : v]),
         ],
         "",
       );
     const render = mod.init(data, extra);
-    actions.draw = () => {
+    const draw = () => {
       actions.beforeDraw?.();
-      let d = data.filter(
-        (r) =>
-          r.year >= state.from &&
-          r.year <= state.to &&
-          ["genre", "platform", "publisher"].every(
-            (k) => !state[k] || state[k] === r[k],
-          ),
-      );
+      const full =
+        state.from === years[0] &&
+        state.to === years.at(-1) &&
+        !state.genre &&
+        !state.platform &&
+        !state.publisher;
+      let d = full
+        ? data
+        : data.filter(
+            (r) =>
+              r.year >= state.from &&
+              r.year <= state.to &&
+              ["genre", "platform", "publisher"].every(
+                (k) => !state[k] || state[k] === r[k],
+              ),
+          );
       $("#scope").textContent =
         fmt(d.length) +
         " fiches avec ventes mondiales · Sorties de " +
@@ -86,6 +99,12 @@ function initialize(data, mod, extra, animation, first) {
         state.to +
         " · M = millions d’exemplaires";
       $("#results").hidden = false;
+      // Read both panels together, before the first chart writes SVG geometry.
+      if (actions.initialDraw)
+        actions.widths = {
+          plot1: $("#plot1").clientWidth,
+          plot2: $("#plot2").clientWidth,
+        };
       let ok = d.length && render(d) !== false;
       $("#empty").textContent = ok
         ? ""
@@ -96,12 +115,30 @@ function initialize(data, mod, extra, animation, first) {
       actions.reset?.();
       update({ ...defaults });
     };
-    // Resolve the initial geometry before the first paint, including D3 axes.
-    actions.initialDraw = !!entrances;
-    actions.draw();
-    d3.timerFlush();
-    actions.initialDraw = false;
-    entrances?.observeCharts();
+    const owner = actions,
+      root = $("main");
+    owner.draw = owner.start = () => {
+      if (actions !== owner || !owner.start) return;
+      delete owner.start;
+      owner.draw = draw;
+      root.style.minHeight = "";
+      owner.initialDraw = true;
+      try {
+        draw();
+        d3.timerFlush();
+      } finally {
+        delete owner.widths;
+        owner.initialDraw = false;
+      }
+      entrances.observeCharts();
+    };
+    if (prepared) owner.start();
+    else {
+      // A cold route can paint its real, interactive filters before analysis.
+      // Keep the footer below the fold until the first results are measured.
+      root.style.minHeight = "100vh";
+      $("#results").hidden = $("#kpis").hidden = true;
+    }
   }
 }
 
@@ -115,7 +152,8 @@ if (!replay.id) {
   replay.hidden = true;
   $("footer").append(replay);
 }
-let current, generation = 0;
+let current,
+  generation = 0;
 
 // Load route-specific CSS without styling the outgoing view.
 function stylesheet(name) {
@@ -129,37 +167,148 @@ function stylesheet(name) {
       link.rel = "stylesheet";
       link.media = "print";
       link.href = href;
-      sheets.set(name, new Promise((resolve, reject) => {
-        link.onload = () => resolve(link);
-        link.onerror = () => {
-          link.remove();
-          sheets.delete(name);
-          reject(new Error("Cannot load " + href));
-        };
-      }));
+      sheets.set(
+        name,
+        new Promise((resolve, reject) => {
+          link.onload = () => resolve(link);
+          link.onerror = () => {
+            link.remove();
+            sheets.delete(name);
+            reject(new Error("Cannot load " + href));
+          };
+        }),
+      );
       document.head.append(link);
     }
   }
   return sheets.get(name);
 }
 
-async function prepare(name, firstLoad) {
-  const [data, mod, extra, animation, sheet] = await Promise.all([
+const options = new Map();
+function choices(data, key) {
+  if (!options.has(key)) options.set(key, unique(data, key));
+  return options.get(key);
+}
+
+const preparations = new Map();
+function prepare(name, firstLoad = false) {
+  if (!preparations.has(name)) {
+    preparations.set(
+      name,
+      buildView(name, firstLoad).catch((error) => {
+        preparations.delete(name);
+        throw error;
+      }),
+    );
+  }
+  return preparations.get(name);
+}
+
+async function buildView(name, firstLoad) {
+  const [data, mod, coverage, animation, sheet] = await Promise.all([
     loadDataset("games"),
     import("./pages/" + name + ".js"),
-    name === "index" ? loadDataset("coverage") :
-      name === "regions" ? loadDataset("world") : null,
-    name === "index" ? import("./animations/rocket-intro.js") : import("./entrances.js"),
+    name === "index" ? loadDataset("coverage") : null,
+    name === "index"
+      ? import("./animations/rocket-intro.js")
+      : import("./entrances.js"),
     stylesheet(name),
   ]);
+  const root = document.createElement("main");
+  const extra = name === "index" ? coverage : {};
+  if (name !== "index") {
+    template(name, root, mod);
+    mod.prepare?.(data, extra);
+  }
   return {
-    page: name, root: document.createElement("main"), sheet,
-    state: {}, defaults: {}, actions: { pending: new Map() },
+    page: name,
+    root,
+    sheet,
+    tasks: mod.warmup?.(data, extra) ?? [],
+    state: {},
+    defaults: {},
+    actions: { pending: new Map() },
     // A pagehide during loading can cancel the initial homepage launch.
-    initialize: () => initialize(data, mod, extra, animation,
-      firstLoad && document.documentElement.classList.contains("launch-ready")),
+    initialize: (prepared) =>
+      initialize(
+        data,
+        mod,
+        extra,
+        animation,
+        firstLoad &&
+          document.documentElement.classList.contains("launch-ready"),
+        prepared,
+      ),
   };
 }
+
+// One bounded unit per idle turn. Navigation never waits for optional analysis.
+const queue = ["platforms", "regions", "publishers", "ratings"];
+const filters = ["year", "platform", "genre", "publisher"];
+let scheduled = false,
+  navigating = false;
+function schedule() {
+  if (!current || scheduled || navigating || !queue.length || document.hidden)
+    return;
+  scheduled = true;
+  const run = async (deadline) => {
+    scheduled = false;
+    if (navigating || document.hidden) return;
+    if (deadline && deadline.timeRemaining() < 6 && !deadline.didTimeout)
+      return schedule();
+    // Start one module graph per turn. A slow stylesheet or worker should
+    // never hold up speculation for the other links.
+    const next = queue.find((name) => !preparations.has(name));
+    if (next) {
+      prepare(next).catch((error) => {
+        const i = queue.indexOf(next);
+        if (i >= 0) queue.splice(i, 1);
+        console.warn("Background preparation failed", next, error);
+      });
+      return schedule();
+    }
+    while (filters.length && options.has(filters[0])) filters.shift();
+    if (filters.length) {
+      choices(await loadDataset("games"), filters.shift());
+      return schedule();
+    }
+    const name = queue.shift();
+    if (!name) return;
+    if (!views.has(name)) {
+      try {
+        const view = await prepare(name);
+        if (
+          !views.has(name) &&
+          !navigating &&
+          !document.hidden &&
+          (!deadline || deadline.timeRemaining() >= 6 || deadline.didTimeout)
+        ) {
+          view.tasks.shift()?.(view.tasks);
+        }
+        if (view.tasks.length && !queue.includes(name)) queue.push(name);
+      } catch (error) {
+        console.warn("Background preparation failed", name, error);
+      }
+    }
+    schedule();
+  };
+  if (window.requestIdleCallback) requestIdleCallback(run, { timeout: 450 });
+  else requestAnimationFrame(() => setTimeout(run, 0));
+}
+document.addEventListener("visibilitychange", schedule);
+function predict(event) {
+  const link = event.target.closest?.("nav a, .card[href], .cta[href]");
+  if (!link || (link !== event.target && event.type === "pointerenter")) return;
+  const name = route(new URL(link.href));
+  if (!name || name === "index" || views.has(name)) return;
+  const i = queue.indexOf(name);
+  if (i >= 0) queue.splice(i, 1);
+  queue.unshift(name);
+  prepare(name).catch(() => {}); // A click retries a failed speculative load.
+  schedule();
+}
+for (const event of ["pointerenter", "focus", "touchstart"])
+  document.addEventListener(event, predict, { capture: true, passive: true });
 
 function deactivate(view) {
   hide();
@@ -188,9 +337,10 @@ function activate(view) {
   if (view.sheet) view.sheet.media = "all";
   $("main").replaceWith(view.root);
   if (view.initialize) {
-    view.initialize();
+    const prepared = !view.tasks.length;
+    view.tasks.length = 0;
+    view.initialize(prepared);
     delete view.initialize;
-    view.width = view.root.clientWidth;
     views.set(page, view);
   } else {
     actions.activate?.();
@@ -198,16 +348,34 @@ function activate(view) {
     actions.pending.clear();
   }
   current = view;
-  checkWidth();
+  if (actions.start) {
+    requestAnimationFrame(() =>
+      setTimeout(() => {
+        if (current !== view || !view.actions.start) return;
+        try {
+          view.actions.start();
+        } catch (error) {
+          console.error(error);
+          view.root.querySelector("#empty").textContent =
+            "Impossible de charger les données.";
+        }
+      }, 0),
+    );
+  }
+  if (view.width === undefined) view.width = view.root.clientWidth;
+  else checkWidth();
   resize.observe(view.root);
   replay.hidden = page !== "index";
   if (!document.documentElement.classList.contains("launching"))
     revealHeading(view.root.querySelector("h1"));
-  document.title = "GameScope · " + (page === "index"
-    ? "Analyse interactive de l’industrie mondiale du jeu vidéo"
-    : names[pages.indexOf(page)]);
+  document.title =
+    "GameScope · " +
+    (page === "index"
+      ? "Analyse interactive de l’industrie mondiale du jeu vidéo"
+      : names[pages.indexOf(page)]);
   for (const a of document.querySelectorAll("nav a")) {
-    if (a.getAttribute("href") === page + ".html") a.setAttribute("aria-current", "page");
+    if (a.getAttribute("href") === page + ".html")
+      a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
   }
 }
@@ -219,12 +387,13 @@ const positions = new Map();
 
 async function navigate(name, url, mode) {
   const ticket = ++generation;
+  navigating = true;
   const previous = current;
   let view;
   try {
     // Leave the current view attached while modules, data and styles load.
     // Mount and measure synchronously so no intermediate state can paint.
-    view = views.get(name) ?? await prepare(name, mode === "initial");
+    view = views.get(name) ?? (await prepare(name, mode === "initial"));
     if (ticket !== generation) return;
     $("#route-error")?.remove();
     positions.set(entry, scrollY);
@@ -237,7 +406,10 @@ async function navigate(name, url, mode) {
       history.pushState({ entry: ++entry }, "", url);
     } else if (mode === "pop") entry = history.state?.entry ?? 0;
     if (mode !== "initial") {
-      window.scrollTo({ top: mode === "pop" ? positions.get(entry) ?? 0 : 0, behavior: "instant" });
+      window.scrollTo({
+        top: mode === "pop" ? (positions.get(entry) ?? 0) : 0,
+        behavior: "instant",
+      });
     }
   } catch (error) {
     if (ticket !== generation) return;
@@ -251,22 +423,44 @@ async function navigate(name, url, mode) {
     const alert = document.createElement("p");
     alert.id = "route-error";
     alert.role = "alert";
-    alert.textContent = "Impossible de charger les données. Vérifiez le serveur local et les fichiers du projet.";
+    alert.textContent =
+      "Impossible de charger les données. Vérifiez le serveur local et les fichiers du projet.";
     if (previous) $("main").prepend(alert);
     else $("main").replaceChildren(alert);
+  } finally {
+    if (ticket === generation) {
+      navigating = false;
+      schedule();
+    }
   }
 }
 
 function route(url) {
   if (url.origin !== location.origin) return;
-  return pages.find((name) => url.pathname === new URL(name + ".html", location.href).pathname ||
-    (name === "index" && url.pathname === new URL(".", location.href).pathname));
+  return pages.find(
+    (name) =>
+      url.pathname === new URL(name + ".html", location.href).pathname ||
+      (name === "index" &&
+        url.pathname === new URL(".", location.href).pathname),
+  );
 }
 document.addEventListener("click", (event) => {
-  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey ||
-      event.shiftKey || event.altKey) return;
+  if (
+    event.defaultPrevented ||
+    event.button !== 0 ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.shiftKey ||
+    event.altKey
+  )
+    return;
   const link = event.target.closest("a[href]");
-  if (!link || link.hasAttribute("download") || (link.target && link.target !== "_self")) return;
+  if (
+    !link ||
+    link.hasAttribute("download") ||
+    (link.target && link.target !== "_self")
+  )
+    return;
   const url = new URL(link.href);
   const name = route(url);
   if (!name || url.hash) return;

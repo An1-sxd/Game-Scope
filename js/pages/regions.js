@@ -18,7 +18,7 @@ import {
   motion,
 } from "../ui.js";
 import { setupRace } from "../components/genre-race.js";
-import { createMap } from "../charts/choropleth.js";
+import { createMap, mapControls, prepareMap } from "../charts/choropleth.js";
 import { keys, labels, markets } from "../charts/region-mapping.js";
 
 export const copy = [
@@ -69,9 +69,43 @@ function aggregate(data) {
   return { rows, cells };
 }
 
-export function init(data, world) {
+export function prepare(data, cache) {
+  cache.ready = prepareMap().then(
+    (world) => {
+      cache.world = world;
+    },
+    (error) => {
+      cache.error = error;
+    },
+  );
+}
+
+export function warmup(data, cache) {
+  return [() => (cache.summary = aggregate(data))];
+}
+
+export function init(source, prepared) {
   const race = setupRace(),
-    map = createMap(world);
+    owner = actions,
+    host = $("#world");
+  host.querySelector("svg").setAttribute("viewBox", "0 0 540 722");
+  let map,
+    requested = false,
+    pending;
+  function useMap(command) {
+    if (owner.ensureChart("world")) command(map);
+    else pending = command;
+  }
+  mapControls(useMap);
+  prepared.ready.then(() => {
+    if (prepared.error) {
+      console.error(prepared.error);
+      host.textContent = "Impossible de charger la carte.";
+    } else if (requested && host.isConnected) {
+      owner.ensureChart("world");
+      owner.chartReady?.(host);
+    }
+  });
   const options = keys.map((k) => [k, labels[k]]);
   control(
     "zone",
@@ -81,7 +115,7 @@ export function init(data, world) {
     "#filters",
     (zone) => {
       update({ zone, market: zone });
-      map.focus(zone);
+      useMap((map) => map.focus(zone));
     },
   );
   control(
@@ -106,13 +140,17 @@ export function init(data, world) {
   );
   actions.reset = () => {
     race.stop();
-    map.reset();
+    pending = null;
+    map?.reset();
   };
   let cache, scope, lastGenre;
   return (data) => {
     const key = [f.platform, f.from, f.to].join("/");
     if (scope !== key) {
-      cache = aggregate(data);
+      cache =
+        data === source
+          ? (prepared.summary ??= aggregate(data))
+          : aggregate(data);
       scope = key;
     }
     const { rows, cells } = cache;
@@ -234,12 +272,12 @@ export function init(data, world) {
         selected: next,
         zone: f.zone === c.k ? f.zone : "",
       });
-      map.focus(c.k);
+      useMap((map) => map.focus(c.k));
     }
     function highlight(c) {
       const k = c?.k || f.market,
         g = c?.g || active.g;
-      map.highlight(k);
+      map?.highlight(k);
       d3.selectAll("#plot1 .col").classed("ink", (v) => v === k);
       d3.selectAll("#plot1 .name").classed("ink", (r) => r.g === g);
       d3.selectAll("#plot1 .cell").style("opacity", (v) =>
@@ -252,7 +290,12 @@ export function init(data, world) {
     function animateText(selection, value, format) {
       selection.interrupt().each(function (c) {
         const next = value(c);
-        if (next == null || !duration || this.last === next) {
+        if (
+          actions.initialDraw ||
+          next == null ||
+          !duration ||
+          this.last === next
+        ) {
           this.last = next;
           this.textContent = format(next);
           return;
@@ -284,8 +327,37 @@ export function init(data, world) {
       animateText,
       color,
     };
-    map.draw(model);
-    heatmap(model, rows, cells, selected, selectCell, (g) => race.select(g));
+    actions.defer("world", () => {
+      requested = true;
+      if (!prepared.world) return false;
+      map ??= createMap(prepared.world);
+      map.draw(actions.initialDraw ? { ...model, duration: 0 } : model);
+      const command = pending;
+      pending = null;
+      if (command)
+        queueMicrotask(() => {
+          if (host.isConnected) command(map);
+        });
+    });
+    d3.select("#legend1")
+      .selectAll("span")
+      .data([0, 0.25, 0.5, 0.75, 1])
+      .join("span")
+      .style("border-top", (i) => "7px solid " + color(high * i))
+      .text((i) => label(high * i));
+    const grid = chart("plot1", rows.length * 31 + 42, copy[2]);
+    actions.defer("plot1", () => {
+      heatmap(
+        model,
+        rows,
+        cells,
+        selected,
+        selectCell,
+        (g) => race.select(g),
+        grid,
+      );
+      highlight(null);
+    });
     const extra = rows.filter((r) => !selected.includes(r.g));
     add
       .selectAll("option")
@@ -293,11 +365,23 @@ export function init(data, world) {
       .join("option")
       .attr("value", (r) => r?.g ?? "")
       .text((r) => (r ? genre(r.g) : "Choisir…"));
-    bars(model, cells, selected, selectCell, (g) =>
+    const remove = (g) =>
       race.select(g === active.g ? selected[1] : active.g, {
         selected: selected.filter((a) => a !== g),
-      }),
-    );
+      });
+    d3.select("#legend2")
+      .selectAll("button")
+      .data(selected, (g) => g)
+      .join("button")
+      .style("border-left", (_, i) => "6px solid " + palette[i])
+      .text((g) => genre(g) + (selected.length > 1 ? " ×" : ""))
+      .property("disabled", selected.length < 2)
+      .on("click", (_, g) => remove(g));
+    const plot = chart("plot2", 315, copy[3]);
+    actions.defer("plot2", () => {
+      bars(model, cells, selected, selectCell, plot);
+      highlight(null);
+    });
     highlight(null);
     const maxVolume = d3.greatest(
         active.cells.filter((c) => c.sales != null),
@@ -405,9 +489,9 @@ export function init(data, world) {
   };
 }
 
-function heatmap(m, rows, cells, selected, choose, selectGenre) {
+function heatmap(m, rows, cells, selected, choose, selectGenre, { s, w }) {
+  const duration = actions.initialDraw ? 0 : m.duration;
   const {
-    duration,
     active,
     high,
     val,
@@ -421,8 +505,7 @@ function heatmap(m, rows, cells, selected, choose, selectGenre) {
   const regions = f.zone ? [f.zone] : keys,
     visible = cells.filter((c) => regions.includes(c.k));
   const step = 31;
-  const { s, w } = chart("plot1", rows.length * step + 42, copy[2]),
-    left = w < 390 ? 98 : 122;
+  const left = w < 390 ? 98 : 122;
   const x = d3.scaleBand(regions, [left, w]).padding(0.055),
     y = d3
       .scaleBand(
@@ -430,12 +513,6 @@ function heatmap(m, rows, cells, selected, choose, selectGenre) {
         [34, 34 + step * rows.length],
       )
       .padding(0.095);
-  d3.select("#legend1")
-    .selectAll("span")
-    .data([0, 0.25, 0.5, 0.75, 1])
-    .join("span")
-    .style("border-top", (i) => "7px solid " + color(high * i))
-    .text((i) => label(high * i));
   s.selectAll(".col")
     .data(regions, (k) => k)
     .join("text")
@@ -509,9 +586,9 @@ function heatmap(m, rows, cells, selected, choose, selectGenre) {
   interact(groups, info, choose, highlight);
 }
 
-function bars(m, cells, selected, choose, remove) {
-  const { val, label, info, highlight, duration, high } = m;
-  const { s: b, w } = chart("plot2", 315, copy[3]);
+function bars(m, cells, selected, choose, { s: b, w }) {
+  const { val, label, info, highlight, high } = m;
+  const duration = actions.initialDraw ? 0 : m.duration;
   const bx = d3.scaleBand(keys, [60, w - 8]).padding(0.17),
     inner = d3.scaleBand(selected, [0, bx.bandwidth()]).padding(0.08);
   const chosen = selected.flatMap((g, slot) =>
@@ -527,14 +604,6 @@ function bars(m, cells, selected, choose, remove) {
     (k) => (w < 550 ? markets[k].short : labels[k]),
     label,
   );
-  d3.select("#legend2")
-    .selectAll("button")
-    .data(selected, (g) => g)
-    .join("button")
-    .style("border-left", (_, i) => "6px solid " + palette[i])
-    .text((g) => genre(g) + (selected.length > 1 ? " ×" : ""))
-    .property("disabled", selected.length < 2)
-    .on("click", (_, g) => remove(g));
   const bars = b
     .selectAll(".groupBar")
     .data(chosen, (c) => c.k + "-" + c.slot)

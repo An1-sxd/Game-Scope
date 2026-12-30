@@ -10,25 +10,47 @@ import {
   hide,
 } from "../ui.js";
 import { alpha3 } from "./iso-alpha3.js";
+import { mercator, project, w, h, top, bottom } from "./geography.js";
+import { loadDataset } from "../datasets.js";
+
 import { labels, markets, marketOf } from "./region-mapping.js";
 
 // Un repère fixe pour que les gestes et les exports restent indépendants de la largeur CSS.
+export function prepareMap() {
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(new URL("./geography-worker.js", import.meta.url), {
+      type: "module",
+    });
+    worker.onmessage = ({ data }) => {
+      worker.terminate();
+      resolve(data);
+    };
+    worker.onerror = (event) => {
+      worker.terminate();
+      event.preventDefault();
+      reject(event.message);
+    };
+  }).catch(async () => project(await loadDataset("world")));
+}
+
+export function mapControls(run) {
+  button("#mapTools", "+ ", () => run(map => map.scale(1.6))).attr(
+    "aria-label",
+    "Zoom avant",
+  );
+  button("#mapTools", "−", () => run(map => map.scale(1 / 1.6))).attr(
+    "aria-label",
+    "Zoom arrière",
+  );
+  button("#mapTools", "Vue mondiale", () => run(map => map.reset()));
+  $("#saveMap").onclick = () => run(() => exportSvg("world"));
+}
+
 export function createMap(world) {
-  const w = 540,
-    h = 722,
-    top = 78,
-    bottom = 472;
   const { s } = chart("world", h, "Carte des marchés");
   s.attr("viewBox", [0, 0, w, h]);
   // Mercator : limites de latitude proches de 84,4° N et 66,8° S.
-  const projection = d3
-    .geoMercator()
-    .scale((w - 10) / (2 * Math.PI))
-    .translate([w / 2, top + 257])
-    .clipExtent([
-      [5, top + 3],
-      [w - 5, bottom - 3],
-    ]);
+  const projection = mercator();
   const path = d3.geoPath(projection);
   const defs = s.append("defs");
   defs
@@ -92,7 +114,7 @@ export function createMap(world) {
     .data(world.features)
     .join("path")
     .attr("class", "country")
-    .attr("d", path)
+    .attr("d", (d) => d.path)
     .attr("data-iso", alpha3)
     .attr("data-status", (d) => markets[region(d)]?.status)
     .attr("data-market", (d) => region(d))
@@ -186,7 +208,7 @@ export function createMap(world) {
       reset();
       return;
     }
-    const center = path.centroid({ type: "FeatureCollection", features });
+    const center = world.center;
     move().call(
       zoom.transform,
       d3.zoomIdentity
@@ -195,16 +217,6 @@ export function createMap(world) {
         .translate(-center[0], -center[1]),
     );
   }
-  button("#mapTools", "+ ", () => move().call(zoom.scaleBy, 1.6)).attr(
-    "aria-label",
-    "Zoom avant",
-  );
-  button("#mapTools", "−", () => move().call(zoom.scaleBy, 1 / 1.6)).attr(
-    "aria-label",
-    "Zoom arrière",
-  );
-  button("#mapTools", "Vue mondiale", reset);
-  $("#saveMap").onclick = () => exportSvg("world");
   const scale = s.append("g").attr("class", "map-scale");
   scale
     .append("rect")
@@ -453,5 +465,5 @@ export function createMap(world) {
     events(groups, (c) => c, info);
     highlight();
   }
-  return { draw, highlight, reset, focus };
+  return { draw, highlight, reset, focus, scale: k => move().call(zoom.scaleBy, k) };
 }

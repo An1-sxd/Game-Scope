@@ -33,24 +33,59 @@ export const copy = [
   "Les courbes du top 5 ou 10 sont choisies selon les ventes de toute la période filtrée. Le classement et les indicateurs portent sur l’année du curseur, toutes plateformes filtrées confondues. Masquer une courbe ne change pas les parts annuelles. Le filtre Plateforme restreint aussi le dénominateur.",
   "Une interruption de courbe indique une année sans observation ou une part indéfinie. Un point à zéro indique un volume publié nul, éventuellement arrondi.",
 ];
-export function init(data) {
+function decadeShares(d) {
+  let periods = d3
+    .groups(d, (r) => Math.floor(r.year / 10) * 10)
+    .sort((a, b) => a[0] - b[0])
+    .filter((a) => sum(a[1]));
+  return periods.map(([y, a]) => {
+    const rows = rank(a, "platform"),
+      volume = sum(a);
+    return {
+      y,
+      top: rows[0][0],
+      map: new Map(rows.map(([k, v]) => [k, (100 * v) / volume])),
+    };
+  });
+}
+
+function annualSales(period, byYear) {
+  return period.map((year) => {
+    const records = byYear.get(year) || [];
+    const rows = rank(records, "platform");
+    return {
+      year,
+      rows,
+      sales: new Map(rows),
+      total: records.length ? sum(records) : null,
+    };
+  });
+}
+
+export function warmup(data, cache) {
+  return [
+    () => (cache.ranked = rank(data, "platform")),
+    () => (cache.years = rank(data, "year")),
+    () => (cache.groups = d3.group(data, (r) => r.year)),
+    () => {
+      const years = unique(data, "year");
+      cache.annual = annualSales(
+        d3.range(years[0], years.at(-1) + 1),
+        cache.groups,
+      );
+    },
+    () => (cache.shares = decadeShares(data)),
+  ];
+}
+
+export function init(data, cache) {
   const years = unique(data, "year"),
     min = years[0],
-    max = years.at(-1),
-    color = d3.scaleOrdinal(
-      rank(data, "platform").map((d) => d[0]),
-      palette,
-    );
+    max = years.at(-1);
   control(
     "decade",
     "Décennie",
-    [
-      ["", "Toutes"],
-      ...unique(
-        data.map((d) => ({ x: 10 * Math.floor(d.year / 10) })),
-        "x",
-      ),
-    ],
+    [["", "Toutes"], ...new Set(years.map((y) => 10 * Math.floor(y / 10)))],
     "",
     "#filters",
     (v) =>
@@ -71,12 +106,7 @@ export function init(data) {
     "#tools1",
   );
   const platforms = unique(data, "platform");
-  const totals = d3.rollup(
-    data,
-    (a) => sum(a),
-    (r) => r.year,
-  );
-  const peak = d3.max(totals.values());
+  let color, totals;
   defaults.custom = f.custom = [];
   defaults.muted = f.muted = [];
   const labels = [
@@ -183,7 +213,7 @@ export function init(data) {
     "Sortie",
     min,
     max,
-    rank(data, "year")[0][0],
+    cache.years?.[0][0] ?? min,
     "#tools2",
     seek,
   );
@@ -215,27 +245,36 @@ export function init(data) {
   };
   let lastPeriod;
   return (d) => {
-    const ranked = rank(d, "platform"),
+    if (!color) {
+      cache.ranked ??= rank(data, "platform");
+      cache.years ??= rank(data, "year");
+      color = d3.scaleOrdinal(
+        cache.ranked.map(([k]) => k),
+        palette,
+      );
+      totals = new Map(cache.years);
+      defaults.year = cache.years[0][0];
+    }
+    const peak = cache.years[0][1];
+    const ranked = d === data ? cache.ranked : rank(d, "platform"),
+      best = d === data ? cache.years[0] : rank(d, "year")[0],
       total = sum(d),
       [leader, vol] = ranked[0];
     const period = d3.range(f.from, f.to + 1),
-      byYear = d3.group(d, (r) => r.year);
+      byYear =
+        d === data
+          ? (cache.groups ??= d3.group(d, (r) => r.year))
+          : d3.group(d, (r) => r.year);
     // Une année absente n’est pas une observation de ventes nulles.
-    const annual = period.map((year) => {
-      const records = byYear.get(year) || [];
-      const rows = rank(records, "platform");
-      return {
-        year,
-        rows,
-        sales: new Map(rows),
-        total: records.length ? sum(records) : null,
-      };
-    });
+    const annual =
+      d === data
+        ? (cache.annual ??= annualSales(period, byYear))
+        : annualSales(period, byYear);
     const signature = [f.from, f.to, f.platform].join("/");
     if (signature !== lastPeriod) {
       if (!timer) {
         history = false;
-        f.year = rank(d, "year")[0][0];
+        f.year = best[0];
       }
       f.muted = [];
       lastPeriod = signature;
@@ -274,120 +313,8 @@ export function init(data) {
         " · " +
         (percent ? "Part annuelle (%)" : "Millions d’exemplaires"),
     );
-    const left = 56,
-      right = w - 22,
-      bottom = 302;
-    const x = d3.scaleLinear(
-      period.length === 1 ? [f.from - 0.5, f.to + 0.5] : [f.from, f.to],
-      [left, right],
-    );
-    const high = d3.max(series, (a) => d3.max(a.points, (p) => p.value));
-    const y = d3
-      .scaleLinear([0, high || (percent ? 100 : 1)], [bottom, 30])
-      .nice(5);
-    axes(s, x, y, bottom, left, (v) => (Number.isInteger(v) ? v : ""), format);
-    const units = layer(s, "units")
-      .selectAll("text")
-      .data([
-        w < 440
-          ? percent
-            ? "Part (%)"
-            : "Ventes (M)"
-          : percent
-            ? "Part annuelle (%)"
-            : "Ventes mondiales (M)",
-      ])
-      .join("text")
-      .attr("x", left)
-      .attr("y", 14)
-      .text((v) => v);
-    const clip = s
-      .selectAll("clipPath")
-      .data([0])
-      .join("clipPath")
-      .attr("id", "history")
-      .selectAll("rect")
-      .data([0])
-      .join("rect")
-      .attr("height", bottom + 8);
-    const plot = layer(s, "lines").attr("clip-path", "url(#history)");
-    const line = d3
-      .line()
-      .defined((p) => p.value != null)
-      .x((p) => x(p.year))
-      .y((p) => y(p.value));
-    const groups = plot
-      .selectAll(".series")
-      .data(series, (a) => a.key)
-      .join(
-        (enter) => {
-          const g = enter.append("g").attr("class", "series");
-          g.append("path")
-            .attr("fill", "none")
-            .attr("stroke-width", 2.6)
-            .attr("stroke-linejoin", "round");
-          return g;
-        },
-        (u) => u,
-        (e) => e.remove(),
-      )
-      .attr("data-key", (a) => a.key)
-      .attr("stroke", (a) => color(a.key))
-      .attr("fill", (a) => color(a.key));
-    groups.each(function (a) {
-      const group = d3.select(this);
-      const path = group.select("path").interrupt();
-      const geometry = line(a.points);
-      // Ne jamais interpoler entre deux tracés dont les lacunes diffèrent.
-      const topology = a.points
-        .filter((p) => p.value != null)
-        .map((p) => p.year)
-        .join(",");
-      const same = path.attr("data-years") === topology;
-      path.attr("data-years", topology).attr("stroke-dashoffset", 0);
-      if (same) {
-        path
-          .attr("stroke-dasharray", "none")
-          .transition()
-          .duration(motion())
-          .attr("d", geometry);
-      } else {
-        path.attr("d", geometry);
-        const length = geometry ? path.node().getTotalLength() : 0;
-        if (length)
-          path
-            .attr("stroke-dasharray", length + " " + length)
-            .attr("stroke-dashoffset", length)
-            .transition()
-            .duration(motion() * 1.6)
-            .ease(d3.easeCubicOut)
-            .attr("stroke-dashoffset", 0);
-      }
-      const dots = group
-        .selectAll("circle")
-        .data(
-          a.points.filter((p) => p.value != null),
-          (p) => p.year,
-        )
-        .join((e) =>
-          e
-            .append("circle")
-            .attr("cx", (p) => x(p.year))
-            .attr("cy", (p) => y(p.value))
-            .attr("r", 0),
-        )
-        .attr("stroke", "var(--panel)")
-        .attr("stroke-width", 1.2)
-        .attr("data-year", (p) => p.year);
-      dots
-        .interrupt()
-        .transition()
-        .delay((p, i) => (same ? 0 : (motion() * i) / period.length))
-        .duration(motion() * 0.75)
-        .attr("cx", (p) => x(p.year))
-        .attr("cy", (p) => y(p.value))
-        .attr("r", 3.6);
-    });
+    let groups = d3.selectAll([]),
+      syncLine;
     function pick(k) {
       update({
         platform: f.platform === k ? "" : k,
@@ -421,140 +348,310 @@ export function init(data) {
             : f.muted.filter((v) => v !== k),
         });
       });
-    const cursor = layer(s, "cursor").attr("pointer-events", "none");
-    const marker = cursor
-      .selectAll("line")
-      .data([0])
-      .join("line")
-      .attr("y1", 23)
-      .attr("y2", bottom)
-      .attr("stroke", "var(--text)")
-      .attr("stroke-dasharray", "3 4")
-      .attr("opacity", 0.72);
-    const badge = cursor
-      .selectAll("text")
-      .data([0])
-      .join("text")
-      .attr("class", "ink")
-      .attr("y", 16)
-      .attr("text-anchor", "middle");
-    const track = layer(s, "tracking")
-      .attr("pointer-events", "none")
-      .style("display", "none");
-    track
-      .selectAll("line")
-      .data([0])
-      .join("line")
-      .attr("stroke", "var(--cyan)")
-      .attr("y1", 23)
-      .attr("y2", bottom);
-    function yearAt(e) {
-      const v = Math.round(x.invert(d3.pointer(e, s.node())[0]));
-      return Math.max(f.from, Math.min(history ? f.year : f.to, v));
-    }
-    function clearHover() {
-      track.style("display", "none");
-      light();
-      hide();
-    }
-    layer(s, "target")
-      .selectAll("rect")
-      .data([0])
-      .join("rect")
-      .attr("fill", "transparent")
-      .attr("x", left - 5)
-      .attr("y", 22)
-      .attr("width", right - left + 10)
-      .attr("height", bottom - 15)
-      .style("cursor", "crosshair")
-      .on("pointermove", (e) => {
-        const year = yearAt(e),
-          a = annual[year - f.from],
-          py = d3.pointer(e, s.node())[1];
-        const values = keys
-          .map((key) => ({ key, value: measure(a, key) }))
-          .sort((a, b) => (b.value ?? -1) - (a.value ?? -1));
-        const valid = values.filter((v) => v.value != null);
-        // Mesurer la distance au segment sous le pointeur. Les chiffres restent ceux de l’année la plus proche.
-        const dx = Math.max(
-          -0.5,
-          Math.min(0.5, x.invert(d3.pointer(e, s.node())[0]) - year),
-        );
-        const neighbor = annual[year - f.from + Math.sign(dx)];
-        function distance(v) {
-          const next = neighbor && measure(neighbor, v.key);
-          const position =
-            next == null ? v.value : v.value + (next - v.value) * Math.abs(dx);
-          return Math.abs(y(position) - py);
+    actions.defer("plot1", () => {
+      const left = 56,
+        right = w - 22,
+        bottom = 302;
+      const x = d3.scaleLinear(
+        period.length === 1 ? [f.from - 0.5, f.to + 0.5] : [f.from, f.to],
+        [left, right],
+      );
+      const high = d3.max(series, (a) => d3.max(a.points, (p) => p.value));
+      const y = d3
+        .scaleLinear([0, high || (percent ? 100 : 1)], [bottom, 30])
+        .nice(5);
+      axes(
+        s,
+        x,
+        y,
+        bottom,
+        left,
+        (v) => (Number.isInteger(v) ? v : ""),
+        format,
+      );
+      const units = layer(s, "units")
+        .selectAll("text")
+        .data([
+          w < 440
+            ? percent
+              ? "Part (%)"
+              : "Ventes (M)"
+            : percent
+              ? "Part annuelle (%)"
+              : "Ventes mondiales (M)",
+        ])
+        .join("text")
+        .attr("x", left)
+        .attr("y", 14)
+        .text((v) => v);
+      const clip = s
+        .selectAll("clipPath")
+        .data([0])
+        .join("clipPath")
+        .attr("id", "history")
+        .selectAll("rect")
+        .data([0])
+        .join("rect")
+        .attr("height", bottom + 8);
+      const plot = layer(s, "lines").attr("clip-path", "url(#history)");
+      const line = d3
+        .line()
+        .defined((p) => p.value != null)
+        .x((p) => x(p.year))
+        .y((p) => y(p.value));
+      groups = plot
+        .selectAll(".series")
+        .data(series, (a) => a.key)
+        .join(
+          (enter) => {
+            const g = enter.append("g").attr("class", "series");
+            g.append("path")
+              .attr("fill", "none")
+              .attr("stroke-width", 2.6)
+              .attr("stroke-linejoin", "round");
+            return g;
+          },
+          (u) => u,
+          (e) => e.remove(),
+        )
+        .attr("data-key", (a) => a.key)
+        .attr("stroke", (a) => color(a.key))
+        .attr("fill", (a) => color(a.key));
+      groups.each(function (a) {
+        const group = d3.select(this);
+        const path = group.select("path").interrupt();
+        const geometry = line(a.points);
+        // Ne jamais interpoler entre deux tracés dont les lacunes diffèrent.
+        const topology = a.points
+          .filter((p) => p.value != null)
+          .map((p) => p.year)
+          .join(",");
+        const same = path.attr("data-years") === topology;
+        path.attr("data-years", topology).attr("stroke-dashoffset", 0);
+        if (same) {
+          path
+            .attr("stroke-dasharray", "none")
+            .transition()
+            .duration(motion())
+            .attr("d", geometry);
+        } else {
+          path.attr("d", geometry);
+          const length = geometry ? path.node().getTotalLength() : 0;
+          if (length)
+            path
+              .attr("stroke-dasharray", length + " " + length)
+              .attr("stroke-dashoffset", length)
+              .transition()
+              .duration(motion() * 1.6)
+              .ease(d3.easeCubicOut)
+              .attr("stroke-dashoffset", 0);
         }
-        const near = d3.least(valid, distance);
-        light(near && distance(near) < 14 ? near.key : null);
-        track
-          .style("display", null)
-          .attr("transform", "translate(" + x(year) + ",0)");
-        track
+        const dots = group
           .selectAll("circle")
-          .data(valid)
-          .join("circle")
-          .attr("r", 5)
-          .attr("cy", (v) => y(v.value))
-          .attr("fill", (v) => color(v.key))
-          .attr("stroke", "var(--panel)");
-        tip(
-          e,
-          [
-            "Sorties de " + year,
-            ...values.map(
-              (v) =>
-                v.key +
-                " · " +
-                (a.sales.has(v.key) ? format(v.value) : "Sans fiche"),
+          .data(
+            a.points.filter((p) => p.value != null),
+            (p) => p.year,
+          )
+          .join((e) =>
+            e
+              .append("circle")
+              .attr("cx", (p) => x(p.year))
+              .attr("cy", (p) => y(p.value))
+              .attr("r", 0),
+          )
+          .attr("stroke", "var(--panel)")
+          .attr("stroke-width", 1.2)
+          .attr("data-year", (p) => p.year);
+        dots
+          .interrupt()
+          .transition()
+          .delay((p, i) => (same ? 0 : (motion() * i) / period.length))
+          .duration(motion() * 0.75)
+          .attr("cx", (p) => x(p.year))
+          .attr("cy", (p) => y(p.value))
+          .attr("r", 3.6);
+      });
+      const cursor = layer(s, "cursor").attr("pointer-events", "none");
+      const marker = cursor
+        .selectAll("line")
+        .data([0])
+        .join("line")
+        .attr("y1", 23)
+        .attr("y2", bottom)
+        .attr("stroke", "var(--text)")
+        .attr("stroke-dasharray", "3 4")
+        .attr("opacity", 0.72);
+      const badge = cursor
+        .selectAll("text")
+        .data([0])
+        .join("text")
+        .attr("class", "ink")
+        .attr("y", 16)
+        .attr("text-anchor", "middle");
+      const track = layer(s, "tracking")
+        .attr("pointer-events", "none")
+        .style("display", "none");
+      track
+        .selectAll("line")
+        .data([0])
+        .join("line")
+        .attr("stroke", "var(--cyan)")
+        .attr("y1", 23)
+        .attr("y2", bottom);
+      function yearAt(e) {
+        const v = Math.round(x.invert(d3.pointer(e, s.node())[0]));
+        return Math.max(f.from, Math.min(history ? f.year : f.to, v));
+      }
+      function clearHover() {
+        track.style("display", "none");
+        light();
+        hide();
+      }
+      layer(s, "target")
+        .selectAll("rect")
+        .data([0])
+        .join("rect")
+        .attr("fill", "transparent")
+        .attr("x", left - 5)
+        .attr("y", 22)
+        .attr("width", right - left + 10)
+        .attr("height", bottom - 15)
+        .style("cursor", "crosshair")
+        .on("pointermove", (e) => {
+          const year = yearAt(e),
+            a = annual[year - f.from],
+            py = d3.pointer(e, s.node())[1];
+          const values = keys
+            .map((key) => ({ key, value: measure(a, key) }))
+            .sort((a, b) => (b.value ?? -1) - (a.value ?? -1));
+          const valid = values.filter((v) => v.value != null);
+          // Mesurer la distance au segment sous le pointeur. Les chiffres restent ceux de l’année la plus proche.
+          const dx = Math.max(
+            -0.5,
+            Math.min(0.5, x.invert(d3.pointer(e, s.node())[0]) - year),
+          );
+          const neighbor = annual[year - f.from + Math.sign(dx)];
+          function distance(v) {
+            const next = neighbor && measure(neighbor, v.key);
+            const position =
+              next == null
+                ? v.value
+                : v.value + (next - v.value) * Math.abs(dx);
+            return Math.abs(y(position) - py);
+          }
+          const near = d3.least(valid, distance);
+          light(near && distance(near) < 14 ? near.key : null);
+          track
+            .style("display", null)
+            .attr("transform", "translate(" + x(year) + ",0)");
+          track
+            .selectAll("circle")
+            .data(valid)
+            .join("circle")
+            .attr("r", 5)
+            .attr("cy", (v) => y(v.value))
+            .attr("fill", (v) => color(v.key))
+            .attr("stroke", "var(--panel)");
+          tip(
+            e,
+            [
+              "Sorties de " + year,
+              ...values.map(
+                (v) =>
+                  v.key +
+                  " · " +
+                  (a.sales.has(v.key) ? format(v.value) : "Sans fiche"),
+              ),
+            ].join("\n"),
+          );
+        })
+        .on("pointerleave", clearHover)
+        .on("click", (e) => {
+          clearHover();
+          seek(
+            Math.max(
+              f.from,
+              Math.min(f.to, Math.round(x.invert(d3.pointer(e, s.node())[0]))),
             ),
-          ].join("\n"),
-        );
-      })
-      .on("pointerleave", clearHover)
-      .on("click", (e) => {
-        clearHover();
-        seek(
-          Math.max(
-            f.from,
-            Math.min(f.to, Math.round(x.invert(d3.pointer(e, s.node())[0]))),
-          ),
-        );
-      });
-    let bx = d3.scaleLinear([min - 0.5, max + 0.5], [left, right]);
-    layer(s, "overview")
-      .selectAll("rect")
-      .data(years)
-      .join("rect")
-      .attr("x", (v) => bx(v - 0.5))
-      .attr("y", (v) => 385 - (32 * totals.get(v)) / peak)
-      .attr("width", Math.max(1, bx(min + 1) - bx(min) - 1))
-      .attr("height", (v) => (32 * totals.get(v)) / peak)
-      .attr("fill", "#7262ac");
-    let brush = d3
-      .brushX()
-      .extent([
-        [left, 348],
-        [right, 388],
-      ])
-      .on("end", (e) => {
-        if (e.sourceEvent) {
-          let [a, b] = e.selection ? e.selection.map(bx.invert) : [min, max];
-          setWindow(a, b);
-        }
-      });
-    layer(s, "brush")
-      .call(brush)
-      .call(brush.move, [bx(f.from - 0.5), bx(f.to + 0.5)]);
-    layer(s, "overviewAxis", "translate(0,389)").call(
-      d3
-        .axisBottom(bx)
-        .tickValues([min, max])
-        .tickFormat((v) => v)
-        .tickSize(0),
-    );
+          );
+        });
+      let bx = d3.scaleLinear([min - 0.5, max + 0.5], [left, right]);
+      layer(s, "overview")
+        .selectAll("rect")
+        .data(years)
+        .join("rect")
+        .attr("x", (v) => bx(v - 0.5))
+        .attr("y", (v) => 385 - (32 * totals.get(v)) / peak)
+        .attr("width", Math.max(1, bx(min + 1) - bx(min) - 1))
+        .attr("height", (v) => (32 * totals.get(v)) / peak)
+        .attr("fill", "#7262ac");
+      let brush = d3
+        .brushX()
+        .extent([
+          [left, 348],
+          [right, 388],
+        ])
+        .on("end", (e) => {
+          if (e.sourceEvent) {
+            let [a, b] = e.selection ? e.selection.map(bx.invert) : [min, max];
+            setWindow(a, b);
+          }
+        });
+      layer(s, "brush")
+        .call(brush)
+        .call(brush.move, [bx(f.from - 0.5), bx(f.to + 0.5)]);
+      layer(s, "overviewAxis", "translate(0,389)").call(
+        d3
+          .axisBottom(bx)
+          .tickValues([min, max])
+          .tickFormat((v) => v)
+          .tickSize(0),
+      );
+      syncLine = (animate, duration) => {
+        const pos = x(f.year);
+        if (!animate) clearHover();
+        clip
+          .interrupt()
+          .transition()
+          .duration(duration)
+          .attr("width", history ? pos + 4 : w);
+        marker
+          .interrupt()
+          .transition()
+          .duration(duration)
+          .attr("x1", pos)
+          .attr("x2", pos);
+        const alignRight = pos < left + (right - left) / 2;
+        units
+          .attr("text-anchor", alignRight ? "end" : "start")
+          .attr("x", alignRight ? right : left);
+        badge
+          .text(f.year)
+          .interrupt()
+          .transition()
+          .duration(duration)
+          .attr("x", pos);
+        const missing =
+          high == null
+            ? "Aucune valeur disponible pour ces courbes."
+            : history &&
+                !series.some((s) =>
+                  s.points.some((p) => p.year <= f.year && p.value != null),
+                )
+              ? "Pas encore de valeur pour ces courbes."
+              : "";
+        layer(s, "message")
+          .attr("pointer-events", "none")
+          .selectAll("text")
+          .data([missing])
+          .join("text")
+          .attr("x", (left + right) / 2)
+          .attr("y", 153)
+          .attr("text-anchor", "middle")
+          .text((t) => t);
+      };
+      if (actions.initialDraw) syncLine(false, 0);
+    });
     slider.attr("min", f.from).attr("max", f.to);
     drawYear = (animate) => {
       const a = annual[f.year - f.from],
@@ -567,47 +664,7 @@ export function init(data) {
         copy[3],
       );
       const scale = d3.scaleLinear([0, rows[0]?.[1] || 1], [0, barWidth - 135]);
-      const pos = x(f.year);
-      if (!animate) clearHover();
-      clip
-        .interrupt()
-        .transition()
-        .duration(duration)
-        .attr("width", history ? pos + 4 : w);
-      marker
-        .interrupt()
-        .transition()
-        .duration(duration)
-        .attr("x1", pos)
-        .attr("x2", pos);
-      const alignRight = pos < left + (right - left) / 2;
-      units
-        .attr("text-anchor", alignRight ? "end" : "start")
-        .attr("x", alignRight ? right : left);
-      badge
-        .text(f.year)
-        .interrupt()
-        .transition()
-        .duration(duration)
-        .attr("x", pos);
-      const missing =
-        high == null
-          ? "Aucune valeur disponible pour ces courbes."
-          : history &&
-              !series.some((s) =>
-                s.points.some((p) => p.year <= f.year && p.value != null),
-              )
-            ? "Pas encore de valeur pour ces courbes."
-            : "";
-      layer(s, "message")
-        .attr("pointer-events", "none")
-        .selectAll("text")
-        .data([missing])
-        .join("text")
-        .attr("x", (left + right) / 2)
-        .attr("y", 153)
-        .attr("text-anchor", "middle")
-        .text((t) => t);
+      syncLine?.(animate, duration);
       kpis([
         ["Plateforme dominante · " + f.year, a.total ? rows[0][0] : "—"],
         ["Part dominante", a.total ? pct((100 * rows[0][1]) / a.total) : "—"],
@@ -619,72 +676,66 @@ export function init(data) {
           f.year +
           " (M) · Classement annuel indépendant des courbes masquées."
         : "Aucune fiche pour les sorties de " + f.year + ".";
-      let bars = ranking
-        .selectAll(".raceRow")
-        .data(rows, (a) => a[0])
-        .join(
-          (e) => {
-            let g = e
-              .append("g")
-              .attr("class", "raceRow")
-              .attr("transform", "translate(0," + limit * 40 + ")")
-              .attr("opacity", 0);
-            g.append("rect").attr("x", 55).attr("height", 27).attr("rx", 4);
-            g.append("text").attr("y", 18).attr("class", "ink");
-            g.append("text").attr("class", "amount").attr("y", 18);
-            return g;
-          },
-          (u) => u,
-          (e) =>
-            e
-              .transition()
-              .duration(duration / 2)
-              .attr("opacity", 0)
-              .remove(),
+      actions.defer("plot2", () => {
+        const barDuration = actions.initialDraw ? 0 : duration;
+        let bars = ranking
+          .selectAll(".raceRow")
+          .data(rows, (a) => a[0])
+          .join(
+            (e) => {
+              let g = e
+                .append("g")
+                .attr("class", "raceRow")
+                .attr("transform", "translate(0," + limit * 40 + ")")
+                .attr("opacity", 0);
+              g.append("rect").attr("x", 55).attr("height", 27).attr("rx", 4);
+              g.append("text").attr("y", 18).attr("class", "ink");
+              g.append("text").attr("class", "amount").attr("y", 18);
+              return g;
+            },
+            (u) => u,
+            (e) =>
+              e
+                .transition()
+                .duration(duration / 2)
+                .attr("opacity", 0)
+                .remove(),
+          );
+        let t = bars
+          .interrupt()
+          .transition()
+          .duration(barDuration)
+          .attr("opacity", 1)
+          .attr("transform", (_, i) => "translate(0," + (6 + i * 40) + ")");
+        bars.select("rect").attr("fill", (a) => color(a[0]));
+        bars.select("text").text((a) => a[0]);
+        t.select("rect").attr("width", (a) => scale(a[1]));
+        t.select(".amount")
+          .attr("x", (a) => 62 + scale(a[1]))
+          .tween("text", function (a) {
+            let i = d3.interpolateNumber(this.v || 0, a[1]);
+            return (t) => {
+              this.v = i(t);
+              this.textContent = M(this.v);
+            };
+          });
+        interact(
+          bars,
+          (a) => a[0] + " · " + M(a[1]),
+          (a) => pick(a[0]),
+          (a) => light(a?.[0]),
         );
-      let t = bars
-        .interrupt()
-        .transition()
-        .duration(duration)
-        .attr("opacity", 1)
-        .attr("transform", (_, i) => "translate(0," + (6 + i * 40) + ")");
-      bars.select("rect").attr("fill", (a) => color(a[0]));
-      bars.select("text").text((a) => a[0]);
-      t.select("rect").attr("width", (a) => scale(a[1]));
-      t.select(".amount")
-        .attr("x", (a) => 62 + scale(a[1]))
-        .tween("text", function (a) {
-          let i = d3.interpolateNumber(this.v || 0, a[1]);
-          return (t) => {
-            this.v = i(t);
-            this.textContent = M(this.v);
-          };
-        });
-      interact(
-        bars,
-        (a) => a[0] + " · " + M(a[1]),
-        (a) => pick(a[0]),
-        (a) => light(a?.[0]),
-      );
+      });
     };
     move(Math.max(f.from, Math.min(f.to, f.year)), false);
-    let periods = d3
-      .groups(d, (r) => Math.floor(r.year / 10) * 10)
-      .sort((a, b) => a[0] - b[0])
-      .filter((a) => sum(a[1]));
-    let shares = periods.map(([y, a]) => ({
-      y,
-      top: rank(a, "platform")[0][0],
-      map: new Map(
-        rank(a, "platform").map(([k, v]) => [k, (100 * v) / sum(a)]),
-      ),
-    }));
+    const shares =
+      d === data ? (cache.shares ??= decadeShares(d)) : decadeShares(d);
     // Comparer uniquement les plateformes observées aux deux extrémités.
     const changes = ranked
       .filter(([k]) => shares[0]?.map.has(k) && shares.at(-1).map.has(k))
       .map(([k]) => [k, shares.at(-1).map.get(k) - shares[0].map.get(k)])
       .sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
-    let best = rank(d, "year")[0];
+
     story(
       total
         ? "Sur la période filtrée, " +

@@ -11,9 +11,15 @@ export const motion = () =>
   actions.initialDraw
     ? 0
     : 430;
+const formats = new Map();
+function numberFormat(k) {
+  if (!formats.has(k))
+    formats.set(k, new Intl.NumberFormat("fr-FR", { maximumFractionDigits: k }));
+  return formats.get(k);
+}
 export const fmt = (n, k = 2) =>
     Number.isFinite(n)
-      ? n.toLocaleString("fr-FR", { maximumFractionDigits: k })
+      ? numberFormat(k).format(n)
       : "—",
   pct = (n) => (Number.isFinite(n) ? fmt(n, 1) + " %" : "—"),
   M = (n) => (Number.isFinite(n) ? fmt(n) + " M" : "—");
@@ -111,12 +117,14 @@ export function control(
     select = Array.isArray(choices);
   if (choices === "range") wrap.append("output").text(value);
   let el = wrap.append(select ? "select" : "input").attr("id", "f-" + key);
-  if (select)
+  if (select) {
+    const fragment = document.createDocumentFragment();
     choices.forEach((a) => {
       let [v, t] = Array.isArray(a) ? a : [a, a];
-      el.append("option").attr("value", v).text(t);
+      fragment.append(new Option(t, v));
     });
-  else el.attr("type", choices);
+    el.node().append(fragment);
+  } else el.attr("type", choices);
   if (choices === "checkbox") el.property("checked", value);
   else el.property("value", value);
   defaults[key] = state[key] = value;
@@ -149,11 +157,11 @@ export function button(where, text, fn) {
 export function hide() {
   $("#tip").classList.remove("on");
 }
-export function tip(ev, text) {
+export function tip(ev, text, target = ev.currentTarget) {
   let e = $("#tip");
   e.textContent = text;
   e.classList.add("on");
-  let b = ev.currentTarget.getBoundingClientRect(),
+  const b = ev.clientX && ev.clientY ? null : target.getBoundingClientRect(),
     x = ev.clientX || b.left,
     y = ev.clientY || b.top;
   e.style.left =
@@ -221,7 +229,7 @@ export function kpis(list) {
 }
 export function chart(id, h, desc) {
   let host = $("#" + id),
-    w = Math.floor(host.clientWidth),
+    w = actions.widths?.[id] ?? host.clientWidth,
     s = d3
       .select(host)
       .select("svg")
@@ -270,6 +278,7 @@ export function story(...lines) {
     .text((d) => d);
 }
 export function exportSvg(id) {
+  if (!actions.ensureChart(id)) return;
   actions.finishEntrance?.(id);
   let src = $("#" + id + " svg"),
     copy = src.cloneNode(true);
