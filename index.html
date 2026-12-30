@@ -11,8 +11,8 @@
     <link rel="stylesheet" href="css/main.css" />
     <link rel="stylesheet" href="css/rocket-intro.css" />
     <script>
-      const navigationEntry = performance.getEntriesByType?.("navigation")?.[0];
-      if (navigationEntry?.type === "reload" &&
+      const navigationType = performance.getEntriesByType?.("navigation")?.[0]?.type;
+      if ((navigationType === "navigate" || navigationType === "reload") &&
           !matchMedia("(prefers-reduced-motion: reduce)").matches) {
         document.documentElement.classList.add("launch-ready");
         // A cached page can be restored before the homepage data has loaded.

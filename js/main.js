@@ -115,7 +115,6 @@ if (!replay.id) {
   replay.hidden = true;
   $("footer").append(replay);
 }
-const launch = document.documentElement.classList.contains("launch-ready");
 let current, generation = 0;
 
 // Load route-specific CSS without styling the outgoing view.
@@ -156,7 +155,9 @@ async function prepare(name, firstLoad) {
   return {
     page: name, root: document.createElement("main"), sheet,
     state: {}, defaults: {}, actions: { pending: new Map() },
-    initialize: () => initialize(data, mod, extra, animation, firstLoad && launch),
+    // A pagehide during loading can cancel the initial homepage launch.
+    initialize: () => initialize(data, mod, extra, animation,
+      firstLoad && document.documentElement.classList.contains("launch-ready")),
   };
 }
 
@@ -229,8 +230,8 @@ async function navigate(name, url, mode) {
     positions.set(entry, scrollY);
     if (previous !== view) {
       if (previous) deactivate(previous);
-      document.documentElement.classList.remove("launch-ready");
       activate(view);
+      document.documentElement.classList.remove("launch-ready");
     }
     if (mode === "push" && url.href !== location.href) {
       history.pushState({ entry: ++entry }, "", url);
